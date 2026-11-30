@@ -15,7 +15,8 @@
     where:(f,op,v)=>wrapCol(c,[...w,[f,op,v]]),get:()=>listSnap(c,w),onSnapshot(next){listSnap(c,w).then(next).catch(()=>{});return()=>{}}});
   const db={doc:wrapDoc,collection:c=>wrapCol(c,[])};
   const user={isOwner:async()=>false,canEdit:async()=>true,can:async()=>null,id:async()=>'sync-bot',me:async()=>({id:'sync-bot',name:'Máy đồng bộ',email:window.__SYNC_EMAIL})};
-  const mcp={callTool:(server,tool,input)=>call('sheet',input).then(values=>({payload:{values}})),listTools:async()=>({servers:[{server:'Google Sheets',authStatus:'connected',tools:[{name:'get_values',description:''}]}]})};
+  const b64=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
+  const mcp={callTool:(server,tool,input)=>server==='Google Drive'&&tool==='download'?call('drive',input).then(t=>({content:[],payload:{buf:b64(t)}})):call('sheet',input).then(values=>({payload:{values}})),listTools:async()=>({servers:[{server:'Google Sheets',authStatus:'connected',tools:[{name:'get_values',description:''}]}]})};
   const dl={save:async()=>{}};
   window.claude={use:async n=>n==='db'?db:n==='user'?user:n==='mcp'?mcp:n==='downloads'?dl:null};
 })();

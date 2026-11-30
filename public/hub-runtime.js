@@ -24,6 +24,7 @@
 
   var provider = new firebase.auth.GoogleAuthProvider();
   provider.addScope(SHEETS_SCOPE);
+  provider.addScope('https://www.googleapis.com/auth/drive.readonly'); /* đăng nhập cấp luôn quyền đọc Drive để web tự đọc file nhật ký Excel */
   provider.setCustomParameters({ prompt: 'select_account' });
   var sheetToken = null, sheetTokenAt = 0;
   try { var _t = JSON.parse(sessionStorage.getItem('hubSheetTok') || 'null'); if (_t && _t.k && Date.now() - _t.at < 50 * 60 * 1000) { sheetToken = _t.k; sheetTokenAt = _t.at; } } catch (e) {}
@@ -49,7 +50,7 @@
     var msg = document.getElementById('hubLoginMsg');
     msg.textContent = 'Đang mở cửa sổ đăng nhập…';
     auth.signInWithPopup(provider).then(function (res) {
-      if (res.credential && res.credential.accessToken) { sheetToken = res.credential.accessToken; sheetTokenAt = Date.now(); keepTok(); }
+      if (res.credential && res.credential.accessToken) { sheetToken = res.credential.accessToken; sheetTokenAt = Date.now(); keepTok(); try { sessionStorage.setItem('hubDriveTok', JSON.stringify({ k: sheetToken, at: sheetTokenAt })); } catch (e) {} if (typeof setDriveTok === 'function') setDriveTok(sheetToken); }
     }).catch(function (e) {
       msg.textContent = e && e.code === 'auth/unauthorized-domain'
         ? 'Tên miền này chưa được thêm vào Firebase Authentication → Settings → Authorized domains.'
@@ -160,6 +161,10 @@
   dProvider.addScope(SHEETS_SCOPE); dProvider.addScope(DRIVE_SCOPE);
   var driveToken = null, driveTokenAt = 0;
   try { var _d = JSON.parse(sessionStorage.getItem('hubDriveTok') || 'null'); if (_d && _d.k && Date.now() - _d.at < 50 * 60 * 1000) { driveToken = _d.k; driveTokenAt = _d.at; } } catch (e) {}
+  function setDriveTok(k) { driveToken = k; driveTokenAt = Date.now(); }
+  /* Gia hạn quyền Google (Sheets + Drive) bằng 1 cửa sổ đăng nhập chớp nhanh – web gọi khi người dùng bấm chuột lần đầu và quyền đã hết hạn */
+  window.__hubRenew = function () { var u = auth.currentUser; if (!u) return Promise.reject({ code: 'needs_reauth' }); return u.reauthenticateWithPopup(dProvider).then(function (res) { if (!res.credential || !res.credential.accessToken) throw { code: 'needs_reauth' }; var k = res.credential.accessToken; sheetToken = k; sheetTokenAt = Date.now(); keepTok(); driveToken = k; driveTokenAt = sheetTokenAt; try { sessionStorage.setItem('hubDriveTok', JSON.stringify({ k: k, at: driveTokenAt })); } catch (e) {} return true; }); };
+  window.__hubTokOk = function () { return !!(driveToken && Date.now() - driveTokenAt < 50 * 60 * 1000 && sheetToken && Date.now() - sheetTokenAt < 50 * 60 * 1000); };
   function getDriveToken(silent) {
     if (driveToken && Date.now() - driveTokenAt < 50 * 60 * 1000) return Promise.resolve(driveToken);
     if (silent) return Promise.reject({ code: 'needs_reauth', message: 'Cần cấp quyền đọc Google Drive' });
