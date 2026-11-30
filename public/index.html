@@ -3391,7 +3391,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="kpi-t
 document.head.insertAdjacentHTML('beforeend','<style>.kt-tabs{display:inline-flex;gap:4px;background:var(--sunken);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px}.kt-tabs button{border:0;background:transparent;border-radius:9px;padding:7px 16px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}.kt-tabs button[aria-selected="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.08)}</style>');
 
 /* ===================== Phân quyền nhân viên · OKR tỷ trọng · biên bản họp → nhắc việc (Linh chốt 24/11/2026) ===================== */
-const OP_AUTOW=0;const opMax=()=>+(S.config&&S.config.kpiMax)||1000;
+const OP_AUTOW=0;const opMax=()=>kpCapV();/* trần OKR = 1.050đ (30/11/2026) */const opGBase=()=>+(S.config&&S.config.kpiMax)||1000;
 const opWSum=(objs,skip)=>(objs||[]).filter(o=>o.id!==skip).reduce((a,o)=>a+(+o.w||0),0);
 /* Cảnh báo CV xử lý trễ của chính nhân viên (hiện trong KPI & nhật ký) */
 function recLateMine(sid){if(!S.rec||!S.rec.rowsJson)return '';let L=[];try{L=recRows().filter(x=>x.o===sid&&x.stale).sort((a,b)=>b.over-a.over)}catch(_){return ''}
@@ -3715,8 +3715,8 @@ function lgStale(){if(!window.HUB_STANDALONE||S.role==='staff'||!S.canWrite||!S.
 function opMain(){const seen=new Set();[...S.catalog].filter(c=>c.code).sort((a,b)=>String(a.code).localeCompare(String(b.code))).forEach(c=>{const a=opAreaOf(c.code)||c.area;if(a)seen.add(a)});return seen.size?[...seen]:OP_AREAS}
 function opGot(o,E,rk){if(!o.area)return null;if(o.area===OP_RK_AREA&&rk)return Math.round((+rk.kpi||0)*10)/10;return Math.round(E.filter(e=>(opAreaOf(e.code)||e.area)===o.area).reduce((t,e)=>t+entPts(e),0)*10)/10}
 function opGotSum(d){return Math.min(kpCapV(),((d&&d.objectives)||[]).reduce((t,o)=>t+(+o.got||0),0))}
-function okrGrade(pts){return gradeOf(pts/opMax()*100)}
-function okrCuts(){const c=S.config,m=opMax(),f=t=>nf(Math.round(gCut(t)*m/100));return `A ≥ ${f(c.gradeA)} · B ≥ ${f(c.gradeB)} · C ≥ ${f(c.gradeC)} · dưới là D`}
+function okrGrade(pts){return gradeOf(pts/opGBase()*100)}
+function okrCuts(){const c=S.config,m=opGBase(),f=t=>nf(Math.round(gCut(t)*m/100));return `A ≥ ${f(c.gradeA)} · B ≥ ${f(c.gradeB)} · C ≥ ${f(c.gradeC)} · dưới là D`}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act="op-suggest"]');if(!el)return;const d=opCur();if((d.objectives||[]).length)return;
   const pm=ymOf(addDays(d.quarter+'-01',-1));const E=opEntries(d.staffId,pm);const o={};E.forEach(x=>{const a=opAreaOf(x.code)||x.area;if(a&&opMain().includes(a))o[a]=(o[a]||0)+entPts(x)});
   let rk=null;try{rk=opRkCalc(d.staffId,pm)}catch(_){}if(rk&&rk.kpi>0)o[OP_RK_AREA]=Math.max(o[OP_RK_AREA]||0,rk.kpi);
