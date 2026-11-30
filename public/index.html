@@ -592,7 +592,7 @@ function vKpi(){
   const rows=st.map(s=>({s,k:kpiOf(m,s.id),e:effOf(m,s.id)}));
   return head('KPI & hiệu suất',`KPI 1.050 điểm/người (1.000 + 50đ báo cáo) = KPI tuyển dụng + công việc khác theo nhật ký trong quỹ điểm còn lại: A ≥${c.gradeA}%, B ≥${c.gradeB}%, C ≥${c.gradeC}%, dưới đó D · Hiệu suất xếp hạng D1–D6 theo khối lượng phụ trách`,monthPicker()+lgBtn()+(S.dl?`<button class="btn" data-act="csv-kpi">Xuất CSV</button>`:''))+
   `<div class="tbl-wrap"><table><thead><tr><th>Nhân sự</th><th class="r">Ngày BC</th><th class="r">Dòng</th><th class="r">Điểm đạt / phân bổ</th><th class="r">Trừ lỗi</th><th class="r">Thưởng</th><th class="r">KPI</th><th>Loại</th><th class="r">Điểm HS</th><th>Hạng D</th><th>D hiện hữu</th></tr></thead><tbody>
-  ${rows.map(({s,k,e})=>`<tr class="click ${S.kpiOpen===s.id?'open':''}" data-act="kpi-open" data-id="${s.id}"><td><b>${esc(s.name)}</b><div class="note">${esc(s.title||'')}</div></td><td class="r num">${k.days||'—'}</td><td class="r num">${k.n||'—'}</td><td class="r num">${k.has?nf(k.raw)+(k.alloc?' <span class="mini">/ '+nf(k.plan)+'</span>':''):'—'}${k.over?' <span class="pill ok">vượt trần</span>':''}${k.log&&k.has?' <span class="mini">(nhật ký)</span>':''}</td><td class="r num">${k.pen?'−'+nf(k.pen):''}</td><td class="r num">${k.mtPlus?'<span class="bn-plus">+'+nf(k.mtPlus)+'</span>':''}</td><td class="r num"><b>${k.has?nf(k.val):'—'}</b></td><td>${gradePill(k)}</td><td class="r num">${e.has?nf(e.score):'—'}</td><td>${e.has?rankPill(e.rank)+' '+dCompare(s.dCurrent,e.rank):'—'}</td><td>${s.dCurrent?rankPill(s.dCurrent):'—'}</td></tr>
+  ${rows.map(({s,k,e})=>`<tr class="click ${S.kpiOpen===s.id?'open':''}" data-act="kpi-open" data-id="${s.id}"><td><b>${esc(s.name)}</b><div class="note">${esc(s.title||'')}</div></td><td class="r num">${k.days||'—'}</td><td class="r num">${k.n||'—'}</td><td class="r num">${k.has?nf(k.raw)+(k.alloc?' <span class="mini">/ '+nf(k.plan)+'</span>':''):'—'}${k.over?' <span class="pill ok">vượt trần</span>':''}${k.log&&k.has?' <span class="mini">(nhật ký)</span>':''}</td><td class="r num">${k.pen?'−'+nf(k.pen):''}</td><td class="r num">${k.mtPlus?'<span class="bn-plus">+'+nf(k.mtPlus)+'</span>':''}</td><td class="r num"><b>${k.has?nf(k.val):'—'}</b>${k.fix?'<div class="mini">gồm '+nf(k.fix)+'đ ĐT+BC</div>':''}</td><td>${gradePill(k)}</td><td class="r num">${e.has?nf(e.score):'—'}</td><td>${e.has?rankPill(e.rank)+' '+dCompare(s.dCurrent,e.rank):'—'}</td><td>${s.dCurrent?rankPill(s.dCurrent):'—'}</td></tr>
   ${S.kpiOpen===s.id?`<tr><td colspan="11" style="background:var(--surface)">${kpiDetail(s,m,k)}</td></tr>`:''}`).join('')}
   </tbody></table></div>
   <div class="grid2 mt">
@@ -1730,7 +1730,7 @@ const lgNum=v=>{let s=String(v??'').trim();if(!s)return null;if(s.includes(',')&
 const lgDate=(v,ym)=>{const m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return '';const a=+m[1],b=+m[2],tm=+ym.slice(5,7);let d,mo;if(b===tm){d=a;mo=b}else if(a===tm){d=b;mo=a}else if(a>12){d=a;mo=b}else{d=a;mo=b}return `${m[3]}-${pad(mo)}-${pad(d)}`};
 async function refreshLogs(silent){
   if(!S.mcp||S.logBusy)return;S.logBusy=true;_lgTried=Date.now();if(!silent)render();
-  try{const _sum=[],_miss=[];const _list=lgSheets();for(const [_mo,_sid] of _list){if(LOG_XLSX[_mo]&&window.HUB_STANDALONE){try{const res=await S.mcp.callTool('Google Drive','download',{fileId:LOG_XLSX[_mo]},{silent:!!silent});const r=await lgFromBuf(res.payload.buf);_sum.push(`${fmtM(r.ym)} (file Excel): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}catch(e){(S.logErr??={})[_mo]=(e&&e.code)||'error';if(!silent)_miss.push(`file Excel ${fmtM(_mo)} (${e&&e.code==='needs_reauth'?'bấm lại để cấp quyền đọc Drive':'chưa tải được'})`);/* File Excel là nguồn chính: không đọc lại bản Google Sheet cũ (đã ngừng cập nhật từ 20/11) để khỏi ghi đè nhật ký mới bằng dữ liệu cũ */continue}}
+  try{const _sum=[],_miss=[];const _list=lgListM();for(const [_mo,_sid] of _list){if(!LOG_XLSX[_mo]){try{const r=await lgMirror(_mo,silent);if(r){_sum.push(`${fmtM(r.ym)} (bản sao đồng bộ): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}}catch(_){}if(!_sid)continue}if(LOG_XLSX[_mo]&&window.HUB_STANDALONE){try{const res=await S.mcp.callTool('Google Drive','download',{fileId:LOG_XLSX[_mo]},{silent:!!silent});const r=await lgFromBuf(res.payload.buf);_sum.push(`${fmtM(r.ym)} (file Excel): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}catch(e){try{const r=await lgMirror(_mo,silent);if(r){_sum.push(`${fmtM(r.ym)} (bản sao đồng bộ): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}}catch(_){}(S.logErr??={})[_mo]=(e&&e.code)||'error';if(!silent)_miss.push(`file Excel ${fmtM(_mo)} (${e&&e.code==='needs_reauth'?'bấm lại để cấp quyền đọc Drive':'chưa tải được'})`);/* File Excel là nguồn chính: không đọc lại bản Google Sheet cũ (đã ngừng cập nhật từ 20/11) để khỏi ghi đè nhật ký mới bằng dữ liệu cũ */continue}}
     try{const get=async rg=>{const res=await S.mcp.callTool('Google Sheets','get_values',{spreadsheetId:_sid,range:rg},{cache:false,silent:!!silent});return (res.payload&&res.payload.values)||[]};
     const k=await get("'Khung'!B3");const mm=String((k[0]||[])[0]||'').match(/(\d{1,2})\/(\d{4})/);const ym=mm?`${mm[2]}-${pad(+mm[1])}`:ymOf(TODAY);
     const byCode={};S.staff.forEach(s=>{if(s.code)byCode[String(s.code).trim().toUpperCase()]=s});let n=0,ppl=0;const miss=[];
@@ -2635,7 +2635,7 @@ function opPerson(sid,tools){
       ${(()=>{if(o.area===OP_RK_AREA){const rk=d?opRkOf(d):null;return rk?`<div class="mini">KPI tuyển dụng ${fmtM(q)} (theo quy ước KPI tuyển dụng, không tính nhật ký): thực tuyển ${nf(rk.real)} người (3 học việc lên NVBH = 1) · ${nf(rk.kpi)} điểm KPI</div>`:''}const xs=E.filter(e=>opAreaOf(e.code)===o.area);return o.area?`<div class="mini">Nhật ký ${fmtM(q)} mảng ${esc(o.area)} (cập nhật trực tiếp): ${xs.filter(opDone).length} việc hoàn thành · ${nf(Math.round(xs.reduce((t,e)=>t+entPts(e),0)))} điểm</div>`:''})()}
       ${(o.krs||[]).map((k,j)=>`<div class="kr"><span>KR${j+1}. ${esc(k.title)}<div class="mini">${esc(opSrcLbl(k,o.area))}</div></span><div class="bar"><i style="width:${krPct(k)}%"></i></div><div class="vals"><span class="num"><b>${nf(k.current||0)}</b> / ${nf(k.target)} ${esc(k.unit||'')}</span></div></div>`).join('')}
     </div>`}).join(''):`<div class="empty">${staff?'Chưa có mục tiêu. Bấm “+ Thêm mục tiêu” để lập OKR '+fmtM(q)+'.':'Nhân viên chưa lập OKR '+fmtM(q)+'.'}</div>`;
-  const editTools=ed?`<div class="row" style="gap:8px;margin-top:4px">${!objs.length?`<button class="btn" data-act="op-suggest">Gợi ý phân bổ ${nf(opMax())} điểm theo nhật ký tháng trước</button>`:''}${objs.length<opMain().length?`<button class="btn" data-act="op-new-obj">+ Thêm mục tiêu</button>`:''}${objs.length?`<button class="btn pri" data-act="op-submit" ${staff?"":"hidden"}>Gửi Quản lý duyệt</button>`:''}<span class="note">Mỗi mảng công việc chính (theo Danh mục đầu việc KPI) 1 mục tiêu; tổng điểm các mục tiêu = ${nf(opMax())} điểm. KR chi tiết theo đầu việc là tùy chọn.</span></div>`
+  const editTools=ed?`<div class="row" style="gap:8px;margin-top:4px">${!objs.filter(o=>!OP_FIX[o.area]).length?`<button class="btn" data-act="op-suggest">Gợi ý phân bổ ${nf(opMax()-OP_FIXSUM)} điểm theo nhật ký tháng trước</button>`:''}${objs.length<opMain().length?`<button class="btn" data-act="op-new-obj">+ Thêm mục tiêu</button>`:''}${objs.length?`<button class="btn pri" data-act="op-submit" ${staff?"":"hidden"}>Gửi Quản lý duyệt</button>`:''}<span class="note">Mỗi mảng công việc chính (theo Danh mục đầu việc KPI) 1 mục tiêu; tổng điểm các mục tiêu = ${nf(opMax())} điểm. KR chi tiết theo đầu việc là tùy chọn.</span></div>`
     :(staff&&doc.status==='submitted'&&S.canWrite?`<div class="row" style="margin-top:4px"><button class="btn" data-act="op-withdraw">Rút lại để sửa</button></div>`:'');
   const sub=`${esc(s.name)} · ${fmtM(q)} · <span class="pill ${st[0]}">${d?st[1]:'Chưa lập'}</span> · tiến độ ${p}% · thời gian tháng đã qua ${elapsed}%`;
   const wS=opWSum(objs);const gS=opGotSum(doc);const gr=okrGrade(gS);const wBar=`<div class="op-wbar"><span class="pill ${wS>opMax()?'bad':wS===opMax()?'ok':'warn'}">Điểm mục tiêu: ${nf(wS)}/${nf(opMax())}đ</span><span class="pill ${objs.length?(gr==='D'?'bad':gr==='C'?'warn':'ok'):''}">Điểm đạt: ${nf(Math.round(gS*10)/10)}/${nf(opMax())}đ${objs.length?' · Loại '+gr:''}</span><span class="note">Xếp loại theo Cài đặt › Xếp loại KPI: ${okrCuts()}${!staff&&doc.status==='approved'?' · chị sửa trực tiếp được, không cần mở lại':''}</span></div>`;
@@ -2704,7 +2704,7 @@ function opObjDlg(doc,o){const isNew=!o;o=o||{id:opRid(),title:'',okrId:'',krs:[
   opObjDlg._area=o.area||'';
   opObjDlg._row=row;
   openDlg(isNew?'Thêm mục tiêu OKR cá nhân':'Sửa mục tiêu OKR cá nhân',`<div class="form">
-    <label class="full">Mảng công việc chính<select name="area" required><option value="">— Chọn mảng —</option>${opMain().filter(a=>a===o.area||!(doc.objectives||[]).some(x=>x.area===a&&x.id!==o.id)).map(a=>`<option ${o.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
+    <label class="full">Mảng công việc chính<select name="area" required><option value="">— Chọn mảng —</option>${opMain().filter(a=>!OP_FIX[a]).filter(a=>a===o.area||!(doc.objectives||[]).some(x=>x.area===a&&x.id!==o.id)).map(a=>`<option ${o.area===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
     <label>Điểm mục tiêu<input name="w" type="number" min="1" max="${opMax()}" step="1" required value="${esc(o.w||'')}" placeholder="còn ${opMax()-opWSum(doc.objectives,o.id)}đ"></label><p class="mini full" style="margin:-4px 0 0;grid-column:1/-1">Tổng điểm các mục tiêu = trần KPI ${nf(opMax())} điểm/tháng. Điểm đạt tự tính từ nhật ký công việc của mảng${''}.</p>
     <label class="full">Mục tiêu (Objective)<input name="title" required value="${esc(o.title)}" placeholder="VD: Ổn định nhân sự các nhà thuốc khu vực phụ trách"></label>
     <label class="full">Gắn với OKR phòng<select name="okrId"><option value="">— Không gắn —</option>${dept.map(x=>`<option value="${esc(x.id)}" ${o.okrId===x.id?'selected':''}>${esc(x.objective)}</option>`).join('')}</select></label>
@@ -3717,11 +3717,11 @@ function opGot(o,E,rk){if(!o.area)return null;if(o.area===OP_RK_AREA&&rk)return 
 function opGotSum(d){return Math.min(kpCapV(),((d&&d.objectives)||[]).reduce((t,o)=>t+(+o.got||0),0))}
 function okrGrade(pts){return gradeOf(pts/opGBase()*100)}
 function okrCuts(){const c=S.config,m=opGBase(),f=t=>nf(Math.round(gCut(t)*m/100));return `A ≥ ${f(c.gradeA)} · B ≥ ${f(c.gradeB)} · C ≥ ${f(c.gradeC)} · dưới là D`}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act="op-suggest"]');if(!el)return;const d=opCur();if((d.objectives||[]).length)return;
-  const pm=ymOf(addDays(d.quarter+'-01',-1));const E=opEntries(d.staffId,pm);const o={};E.forEach(x=>{const a=opAreaOf(x.code)||x.area;if(a&&opMain().includes(a))o[a]=(o[a]||0)+entPts(x)});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act="op-suggest"]');if(!el)return;const d=opCur();if((d.objectives||[]).filter(o=>!OP_FIX[o.area]).length)return;
+  const pm=ymOf(addDays(d.quarter+'-01',-1));const E=opEntries(d.staffId,pm);const o={};E.forEach(x=>{const a=opAreaOf(x.code)||x.area;if(a&&!OP_FIX[a]&&opMain().includes(a))o[a]=(o[a]||0)+entPts(x)});
   let rk=null;try{rk=opRkCalc(d.staffId,pm)}catch(_){}if(rk&&rk.kpi>0)o[OP_RK_AREA]=Math.max(o[OP_RK_AREA]||0,rk.kpi);
   const A=Object.entries(o).filter(([,v])=>v>0);if(!A.length){toast('Tháng trước chưa có nhật ký để gợi ý, hãy tự thêm mục tiêu');return}
-  const M=opMax(),tot=A.reduce((t,[,v])=>t+v,0);const objs=A.map(([a,v])=>({id:opRid(),area:a,title:'Hoàn thành công việc mảng '+a,okrId:'',w:Math.max(10,Math.round(v/tot*M/10)*10),krs:[]}));
+  const M=opMax()-OP_FIXSUM,tot=A.reduce((t,[,v])=>t+v,0);const objs=A.map(([a,v])=>({id:opRid(),area:a,title:'Hoàn thành công việc mảng '+a,okrId:'',w:Math.max(10,Math.round(v/tot*M/10)*10),krs:[]}));
   const diff=M-objs.reduce((t,x)=>t+x.w,0);objs.sort((x,y)=>y.w-x.w);objs[0].w+=diff;
   opSave(d,{objectives:objs,status:d.status==='returned'?'returned':'draft'}).then(()=>toast(`Đã gợi ý ${objs.length} mục tiêu theo nhật ký ${fmtM(pm)}, bấm Sửa để điều chỉnh tên và điểm`)).catch(()=>{})});
 
@@ -3916,6 +3916,48 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act^="bn-
 const _vKpiBn=vKpi;
 vKpi=function(){const h=_vKpiBn();const p=bnPanel(S.month);if(!p)return h;const i=h.indexOf('</table></div>');return i<0?h+p:h.slice(0,i+14)+p+h.slice(i+14)};
 document.head.insertAdjacentHTML('beforeend','<style>.bn-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.bn-h h2{margin:0}.bn-plus{color:var(--ok,#15803d);font-weight:700}.bn-chips{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap}</style>');
+
+/* ===== Nhật ký: bản sao đồng bộ (30/11/2026) – tác vụ định kỳ chép file Excel nhật ký sang Google Sheet trong TRỢ LÝ (tab "YYYY-MM <tên>"),
+   web đọc qua Google Sheets khi không tải trực tiếp được file Excel trên Drive. ===== */
+const LOG_MIRROR='11w2hoMOlUXygzoQy7azn4ywxVj7TYenGzgTSp7vZ8Do';
+function lgListM(){const L=lgSheets();const have=new Set(L.map(x=>x[0]));const cur=ymOf(TODAY),prev=ymOf(addDays(TODAY.slice(0,7)+'-01',-1));const out=[...L];[prev,cur].forEach(m=>{if(!have.has(m))out.push([m,''])});return out.sort((a,b)=>a[0].localeCompare(b[0]))}
+async function lgMirror(ym,silent){if(!S.mcp)return null;const X=await lgLoadXlsx();
+  const get=async t=>{try{const res=await S.mcp.callTool('Google Sheets','get_values',{spreadsheetId:LOG_MIRROR,range:`'${ym} ${t}'!A1:N1500`},{cache:false,silent:!!silent});return (res.payload&&res.payload.values)||[]}catch(e){if(e&&e.code==='needs_reauth')throw e;return null}};
+  const k=await get('Khung');if(!k||!k.length)return null;
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(k),'Khung');let any=0;
+  for(const t of LOG_TABS){const v=await get(t);if(v&&v.length){X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(v),t);any++}}
+  if(!any)return null;const buf=X.write(wb,{type:'array',bookType:'xlsx'});return await lgFromBuf(buf)}
+
+/* ===== OKR: 2 mục cố định hằng tháng cho mọi cá nhân (Linh chốt 30/11/2026): Đào tạo 50đ + Báo cáo 50đ.
+   Tự thêm vào OKR từng người mỗi tháng, nhân viên không sửa/xóa; điểm đạt mặc định đủ, Quản lý chấm lại được. Cộng vào KPI tháng (vẫn ≤ trần). ===== */
+const OP_FIX={'Đào tạo':50,'Báo cáo':50};const OP_FIXSUM=Object.values(OP_FIX).reduce((a,b)=>a+b,0);
+const _opMainFx=opMain;opMain=function(){return [..._opMainFx().filter(a=>!OP_FIX[a]),...Object.keys(OP_FIX)]};
+function opFixNorm(objs){const old=objs||[];const isFx=o=>o.fixed||OP_FIX[o.area];const nm=s=>normName(s).replace(/[^a-zà-ỹđ ]/g,'').trim();
+  const L=old.filter(o=>!isFx(o)&&!Object.keys(OP_FIX).some(k=>nm(o.title)===nm(k)));
+  const fx=Object.entries(OP_FIX).map(([a,w])=>{const p=old.find(o=>o.area===a&&o.fixed)||{};const o={id:p.id||('fx_'+(a==='Đào tạo'?'daotao':'baocao')),area:a,title:a+' (cố định hằng tháng)',okrId:'',w,krs:[],fixed:true};if(p.gotFix!=null){o.gotFix=+p.gotFix;o.fixNote=p.fixNote||''}return o});
+  return [...L,...fx]}
+const opFixSig=objs=>JSON.stringify((objs||[]).map(o=>[o.id,o.area,+o.w,!!o.fixed,o.gotFix??null]));
+const _opSaveFx=opSave;opSave=function(d,patch){const p={...(patch||{})};const st=p.status||d.status;const base=p.objectives||d.objectives||[];
+  if(st!=='approved'||base.some(o=>o.fixed))p.objectives=opFixNorm(base);return _opSaveFx(d,p)};
+const _opGotFx=opGot;opGot=function(o,E,rk){if(o&&OP_FIX[o.area])return o.gotFix!=null?+o.gotFix:+o.w||OP_FIX[o.area];return _opGotFx(o,E,rk)};
+function opFixGot(m,sid){const d=opDoc(m,sid);const fx=((d&&d.objectives)||[]).filter(o=>o.fixed);return fx.reduce((t,o)=>t+(o.gotFix!=null?+o.gotFix:+o.w||0),0)}
+const _kpiFx=kpiOf;kpiOf=function(m,sid){const k=_kpiFx(m,sid);if(!k||!k.has)return k;const f=opFixGot(m,sid);if(!f)return k;const val=Math.max(0,Math.min(kpCapV(),r1(k.val+f)));return {...k,fix:f,val,pct:r1(val/k.max*100),grade:gradeOf(val/k.max*100)}};
+let _opFxT=0;
+function opFixSweep(){if(S.role==='staff'||!S.canWrite||!S.db||!S.loaded.has('okrp')||!activeStaff().length||Date.now()-_opFxT<120e3)return;_opFxT=Date.now();
+  const ms=[ymOf(TODAY)];if(+TODAY.slice(8,10)>=25)ms.push(ymOf(addDays(TODAY.slice(0,7)+'-01',35)));
+  ms.forEach(m=>activeStaff().forEach(s=>{const d=opDoc(m,s.id);if(!d){opSave(opBlank(m,s.id),{}).catch(()=>{});return}
+    if(d.status==='approved'&&!(d.objectives||[]).some(o=>o.fixed))return;if(opFixSig(opFixNorm(d.objectives))!==opFixSig(d.objectives))opSave(d,{}).catch(()=>{})}))}
+const _opWaitFx=opWaitN;opWaitN=function(){try{opFixSweep()}catch(_){}return _opWaitFx()};
+function opFixDlg(d,o){openDlg('Chấm điểm mục cố định: '+esc(o.area),`<div class="form"><p class="note full" style="grid-column:1/-1;margin:0">Mục cố định hằng tháng ${nf(+o.w)}đ. Mặc định tính đủ điểm; Quản lý chấm lại nếu nhân viên chưa đạt.</p>
+  <label>Điểm đạt (0–${nf(+o.w)})<input type="number" name="g" min="0" max="${+o.w}" step="1" required value="${esc(o.gotFix!=null?o.gotFix:o.w)}"></label>
+  <label class="full">Ghi chú<input name="n" value="${esc(o.fixNote||'')}" placeholder="VD: thiếu 2 buổi đào tạo / nộp báo cáo tuần trễ"></label></div>`,
+  `<div></div><div class="row"><button type="button" class="btn" data-act="close">Hủy</button><button type="submit" class="btn pri" data-act="opfx-save" data-id="${esc(o.id)}">Lưu</button></div>`)}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act="op-edit-obj"],[data-act="opfx-save"]');if(!el)return;const d=opCur();const o=(d.objectives||[]).find(x=>x.id===el.dataset.id);if(!o||!o.fixed)return;
+  e.stopImmediatePropagation();e.preventDefault();
+  if(S.role==='staff'||!S.canWrite){toast('Mục cố định hằng tháng – Quản lý chấm điểm, không sửa được');return}
+  if(el.dataset.act==='op-edit-obj'){opFixDlg(d,o);return}
+  const f=$('#dlgForm');if(!f.reportValidity())return;const fd=Object.fromEntries(new FormData(f));const g=Math.max(0,Math.min(+o.w,Math.round(+fd.g||0)));
+  const objs=(d.objectives||[]).map(x=>x.id===o.id?{...x,gotFix:g,fixNote:(fd.n||'').trim()}:x);opSave(d,{objectives:objs}).then(()=>toast('Đã chấm '+o.area+': '+g+'đ')).catch(()=>{});closeDlg()},true);
 </script>
 </body>
 </html>
