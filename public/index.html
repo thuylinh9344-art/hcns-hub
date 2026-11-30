@@ -591,9 +591,9 @@ function vKpi(){
   const m=S.month;const st=activeStaff();const c=S.config;
   const rows=st.map(s=>({s,k:kpiOf(m,s.id),e:effOf(m,s.id)}));
   return head('KPI & hiệu suất',`KPI 1.050 điểm/người (1.000 + 50đ báo cáo) = KPI tuyển dụng + công việc khác theo nhật ký trong quỹ điểm còn lại: A ≥${c.gradeA}%, B ≥${c.gradeB}%, C ≥${c.gradeC}%, dưới đó D · Hiệu suất xếp hạng D1–D6 theo khối lượng phụ trách`,monthPicker()+lgBtn()+(S.dl?`<button class="btn" data-act="csv-kpi">Xuất CSV</button>`:''))+
-  `<div class="tbl-wrap"><table><thead><tr><th>Nhân sự</th><th class="r">Ngày BC</th><th class="r">Dòng</th><th class="r">Điểm đạt / phân bổ</th><th class="r">Trừ lỗi</th><th class="r">KPI</th><th>Loại</th><th class="r">Điểm HS</th><th>Hạng D</th><th>D hiện hữu</th></tr></thead><tbody>
-  ${rows.map(({s,k,e})=>`<tr class="click ${S.kpiOpen===s.id?'open':''}" data-act="kpi-open" data-id="${s.id}"><td><b>${esc(s.name)}</b><div class="note">${esc(s.title||'')}</div></td><td class="r num">${k.days||'—'}</td><td class="r num">${k.n||'—'}</td><td class="r num">${k.has?nf(k.raw)+(k.alloc?' <span class="mini">/ '+nf(k.plan)+'</span>':''):'—'}${k.over?' <span class="pill ok">vượt trần</span>':''}${k.log&&k.has?' <span class="mini">(nhật ký)</span>':''}</td><td class="r num">${k.pen?'−'+nf(k.pen):''}</td><td class="r num"><b>${k.has?nf(k.val):'—'}</b></td><td>${gradePill(k)}</td><td class="r num">${e.has?nf(e.score):'—'}</td><td>${e.has?rankPill(e.rank)+' '+dCompare(s.dCurrent,e.rank):'—'}</td><td>${s.dCurrent?rankPill(s.dCurrent):'—'}</td></tr>
-  ${S.kpiOpen===s.id?`<tr><td colspan="10" style="background:var(--surface)">${kpiDetail(s,m,k)}</td></tr>`:''}`).join('')}
+  `<div class="tbl-wrap"><table><thead><tr><th>Nhân sự</th><th class="r">Ngày BC</th><th class="r">Dòng</th><th class="r">Điểm đạt / phân bổ</th><th class="r">Trừ lỗi</th><th class="r">Thưởng</th><th class="r">KPI</th><th>Loại</th><th class="r">Điểm HS</th><th>Hạng D</th><th>D hiện hữu</th></tr></thead><tbody>
+  ${rows.map(({s,k,e})=>`<tr class="click ${S.kpiOpen===s.id?'open':''}" data-act="kpi-open" data-id="${s.id}"><td><b>${esc(s.name)}</b><div class="note">${esc(s.title||'')}</div></td><td class="r num">${k.days||'—'}</td><td class="r num">${k.n||'—'}</td><td class="r num">${k.has?nf(k.raw)+(k.alloc?' <span class="mini">/ '+nf(k.plan)+'</span>':''):'—'}${k.over?' <span class="pill ok">vượt trần</span>':''}${k.log&&k.has?' <span class="mini">(nhật ký)</span>':''}</td><td class="r num">${k.pen?'−'+nf(k.pen):''}</td><td class="r num">${k.mtPlus?'<span class="bn-plus">+'+nf(k.mtPlus)+'</span>':''}</td><td class="r num"><b>${k.has?nf(k.val):'—'}</b></td><td>${gradePill(k)}</td><td class="r num">${e.has?nf(e.score):'—'}</td><td>${e.has?rankPill(e.rank)+' '+dCompare(s.dCurrent,e.rank):'—'}</td><td>${s.dCurrent?rankPill(s.dCurrent):'—'}</td></tr>
+  ${S.kpiOpen===s.id?`<tr><td colspan="11" style="background:var(--surface)">${kpiDetail(s,m,k)}</td></tr>`:''}`).join('')}
   </tbody></table></div>
   <div class="grid2 mt">
     <div class="panel"><h2>Ma trận KPI × hiệu suất <small>${fmtM(m)}</small></h2>${scatter(rows)}</div>
@@ -1706,7 +1706,7 @@ function kpDetail(s,m,k){if(!k.cats)return '';const dis=S.canWrite?'':'disabled'
     <td class="mini">${esc(c.src)}<div>${esc(c.note)}</div></td><td class="r num">${c.pct==null?'—':Math.round(c.pct*100)+'%'}</td>
     <td class="r">${c.fixed?'<span class="mini">—</span>':`<input class="num" type="number" min="0" max="100" id="kpm-${code}-${i}" data-kpm="${code}" data-k="${esc(c.k)}" value="${esc(c.man)}" placeholder="tự tính" style="width:72px;text-align:right" ${dis}>`}</td>
     <td class="r num"><b>${nf(c.got)}</b></td></tr>`).join('')}
-  <tr><td><b>Cộng</b></td><td class="r num"><b>${nf(k.plan)}</b></td><td colspan="3" class="mini">Trừ lỗi ${nf(k.pen||0)} · KPI = ${nf(k.val)}</td><td class="r num"><b>${nf(k.raw)}</b></td></tr></tbody></table></div>
+  <tr><td><b>Cộng</b></td><td class="r num"><b>${nf(k.plan)}</b></td><td colspan="3" class="mini">Trừ lỗi ${nf(k.pen||0)}${k.mtPlus?' · Thưởng +'+nf(k.mtPlus):''} · KPI = ${nf(k.val)}</td><td class="r num"><b>${nf(k.raw)}</b></td></tr></tbody></table></div>
   <p class="note">KPI = điểm KPI tuyển dụng + 50 điểm báo cáo (tự cộng) + điểm công việc khác trong quỹ còn lại (${nf(k.plan)} − điểm tuyển dụng − 50), lấy từ nhật ký ngày; các dòng báo cáo việc tuyển dụng không được cộng thêm. Điểm tuyển dụng phân bổ sửa ở bảng KPI tuyển dụng.</p></div>`}
 async function kpSave(m,code,mut){const all=JSON.parse(JSON.stringify(kpPlanAll(m)));all[code]=all[code]||[];mut(all[code]);all[code]=all[code].filter(x=>x[1]>0||x[0]==='Tuyển dụng');
   const rp=JSON.parse(JSON.stringify(S.config.recPlan||{}));const td=all[code].find(x=>x[0]==='Tuyển dụng');if(td){const cur=rkPlan(m);rp[m]=rp[m]||JSON.parse(JSON.stringify(cur));if(rp[m][code])rp[m][code][1]=td[1]}
@@ -3887,6 +3887,35 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="opq-a
 .apv-t{width:100%;border-collapse:collapse;font-size:13px}.apv-t th,.apv-t td{padding:6px 8px;border-bottom:1px solid var(--line,#e3e8e4);text-align:left}.apv-t .r{text-align:right}.apv-t tr.tot td{border-top:2px solid var(--line,#e3e8e4)}
 .apv-ck{background:var(--sunken,#f5f7f5);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}.apv-ck .ok,.apv-q .ok{color:#17703c}.apv-ck .bad,.apv-q .bad{color:#a52a21}
 .apv-q{margin:14px 0}.apv-list{display:grid;gap:6px}.apv-it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line,#e3e8e4);border-radius:8px}`;document.head.appendChild(st)})();
+
+/* ===== Điểm thưởng tiến bộ đột biến (30/11/2026): Quản lý gieo điểm thưởng → kadj/bn_* {src:'bonus'}, cộng vào KPI tháng (tổng vẫn chặn ≤ trần 1.050đ) ===== */
+function bnList(m){return S.kadj.filter(a=>a.month===m&&(a.src==='bonus'||(+a.pts>0&&!a.meetingId&&a.src!=='cvlate'))).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))}
+function bnPanel(m){if(S.role==='staff')return '';const L=bnList(m);const nm=id=>(allStaff().find(s=>s.id===id)||{}).name||id;const tot=L.reduce((t,a)=>t+(+a.pts||0),0);
+  return `<div class="panel bn-p mt"><div class="bn-h"><h2>Điểm thưởng tiến bộ đột biến <small>${fmtM(m)} · ${L.length} lần · tổng +${nf(tot)}đ</small></h2>${S.canWrite?`<button class="btn pri" data-act="bn-add">+ Gieo điểm thưởng</button>`:''}</div>
+  <p class="note" style="margin:2px 0 10px">Dành cho công việc có tiến bộ vượt bậc so với bình thường. Điểm thưởng cộng thẳng vào KPI tháng của người được thưởng; tổng KPI sau thưởng vẫn không vượt trần ${nf(kpCapV())}đ. Nhân viên thấy điểm thưởng và lý do trong mục KPI của mình.</p>
+  ${L.length?`<div class="tbl-wrap"><table><thead><tr><th>Nhân viên</th><th class="r">Điểm</th><th>Lý do / tiến bộ ghi nhận</th><th>Ngày gieo</th><th class="r">KPI sau thưởng</th><th></th></tr></thead><tbody>${L.map(a=>{const k=kpiOf(m,a.staffId);return `<tr><td><b>${esc(nm(a.staffId))}</b></td><td class="r num"><span class="bn-plus">+${nf(+a.pts)}</span></td><td>${esc(a.reason||'')}</td><td class="num">${a.date?esc(String(a.date).split('-').reverse().join('/')):''}</td><td class="r num">${k.has?nf(k.val)+(k.val>=kpCapV()?' <span class="pill warn">chạm trần</span>':''):'—'}</td><td class="r">${S.canWrite?`<button class="btn sm" data-act="bn-edit" data-id="${esc(a.id)}">Sửa</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Chưa gieo điểm thưởng nào trong tháng.</div>'}</div>`}
+function bnDlg(a){const isNew=!a;a=a||{staffId:'',pts:'',reason:'',month:S.month};
+  openDlg(isNew?'Gieo điểm thưởng – tiến bộ đột biến':'Sửa điểm thưởng',`<div class="form">
+    <label>Nhân viên<select name="sid" required><option value="">— Chọn —</option>${activeStaff().map(s=>`<option value="${esc(s.id)}" ${a.staffId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <label>Tháng KPI<input type="month" name="month" required value="${esc(a.month)}"></label>
+    <label>Điểm thưởng<input type="number" name="pts" min="1" step="1" required value="${esc(a.pts)}" id="bnPts"></label>
+    <div class="bn-chips">${[10,20,30,50].map(v=>`<button type="button" class="btn sm" data-act="bn-chip" data-id="${v}">+${v}</button>`).join('')}</div>
+    <label class="full">Tiến bộ ghi nhận (lý do)<textarea name="reason" rows="3" required placeholder="VD: tuần 3 tuyển đủ 8/8 vị trí khó tại Hải Phòng, vượt 160% so với trung bình">${esc(a.reason||'')}</textarea></label></div>`,
+  `<div>${!isNew?`<button type="button" class="btn danger" data-act="bn-del" data-id="${esc(a.id)}">Xóa</button>`:''}</div><div class="row"><button type="button" class="btn" data-act="close">Hủy</button><button type="submit" class="btn pri" data-act="bn-save" data-id="${esc(a.id||'')}">Lưu điểm thưởng</button></div>`)}
+let bnArmed=null;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act^="bn-"]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(!S.canWrite||S.role==='staff')return;
+  if(a==='bn-add'){bnDlg(null);return}
+  if(a==='bn-edit'){const x=S.kadj.find(k=>k.id===id);if(x)bnDlg(x);return}
+  if(a==='bn-chip'){const i=$('#bnPts');if(i)i.value=id;return}
+  if(a==='bn-del'){e.preventDefault();if(bnArmed!==id){bnArmed=id;el.textContent='Bấm lần nữa để xóa';setTimeout(()=>{if(bnArmed===id)bnArmed=null},4000);return}del('kadj/'+id);toast('Đã xóa điểm thưởng');closeDlg();return}
+  if(a==='bn-save'){e.preventDefault();const f=$('#dlgForm');if(!f.reportValidity())return;const fd=Object.fromEntries(new FormData(f));const p=Math.round(+fd.pts);if(!(p>0)){toast('Điểm thưởng phải lớn hơn 0');return}
+    const old=id?S.kadj.find(x=>x.id===id):null;const kid=id||('bn_'+fd.month+'_'+fd.sid+'_'+Math.random().toString(36).slice(2,6));
+    write('kadj/'+kid,{staffId:fd.sid,pts:p,reason:fd.reason.trim(),month:fd.month,meetingId:'',src:'bonus',by:S.me||'',date:old?old.date||TODAY:TODAY,updatedAt:new Date().toISOString()}).then(()=>toast('Đã gieo +'+p+'đ thưởng'));closeDlg();return}
+},true);
+const _vKpiBn=vKpi;
+vKpi=function(){const h=_vKpiBn();const p=bnPanel(S.month);if(!p)return h;const i=h.indexOf('</table></div>');return i<0?h+p:h.slice(0,i+14)+p+h.slice(i+14)};
+document.head.insertAdjacentHTML('beforeend','<style>.bn-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.bn-h h2{margin:0}.bn-plus{color:var(--ok,#15803d);font-weight:700}.bn-chips{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap}</style>');
 </script>
 </body>
 </html>
