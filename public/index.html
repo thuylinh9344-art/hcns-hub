@@ -679,16 +679,18 @@ function sysAlerts(tab){const R=sysRows().filter(sysActive),t=TODAY;
 }
 
 /* Định biên nhà thuốc: CHV 1 CHT + 3 NVBH · HV 1 CHT + 4 NVBH. Nhà đủ nhân sự khi đủ NVBH; CHT theo dõi riêng */
-function covShop(s){const need=s.kind==='HV'?4:3;const have=Math.min(s.oth,need);return {need,have,gap:need-have,surplus:Math.max(0,s.oth-need),pct:Math.round(have/need*100)}}
+/* Linh 01/12/2026: nhà số ≤170 tính đủ theo định biên hệ thống; nhà từ số 171 theo cơ chế nhà mới – có ≥2 NVBH là đủ */
+const covNo=code=>{const m=String(code||'').match(/^SHOP0*(\d+)/i);return m?+m[1]:0};const covNew=s=>covNo(s&&s.x&&s.x.code)>=171;
+function covShop(s){const need=covNew(s)?2:s.kind==='HV'?4:3;const have=Math.min(s.oth,need);return {need,have,gap:need-have,surplus:Math.max(0,s.oth-need),pct:Math.round(have/need*100)}}
 function covAgg(list){const o={shops:list.length,need:0,have:0,gap:0,surplus:0,ppl:0,cht:0,full:0};list.forEach(s=>{const c=s.cov;o.need+=c.need;o.have+=c.have;o.gap+=c.gap;o.surplus+=c.surplus;o.ppl+=s.oth;if(s.cht)o.cht++;if(!c.gap)o.full++});o.pct=o.need?r1(o.have/o.need*100):null;o.chtPct=o.shops?Math.round(o.cht/o.shops*100):null;return o}
 const covBar=p=>`<div class="row" style="gap:6px;flex-wrap:nowrap;justify-content:flex-end"><div class="bar" style="width:80px"><i class="${p>=95?'ok':p>=85?'warn':'bad'}" style="width:${Math.min(p||0,100)}%"></i></div><b class="num" style="min-width:46px;text-align:right">${p==null?'—':String(p).replace('.',',')+'%'}</b></div>`;
 function vCoverage(sh,m){
   const act=(sh._open?sh:sh.filter(s=>s.n>0)).map(s=>({...s,cov:covShop(s)}));const empty=sh._open?sh.filter(s=>!s.n).length:S.shops.filter(x=>x.type==='nt'&&!sh.some(s=>s.x.code===x.code&&s.n>0)).length;
   if(!act.length)return '';
   const A=covAgg(act);const by=(key)=>{const g={};act.forEach(s=>{const k=key(s)||'—';(g[k]??=[]).push(s)});return Object.entries(g).map(([k,l])=>({k,...covAgg(l)})).sort((a,b)=>(a.pct??0)-(b.pct??0)||b.gap-a.gap)};
-  const byArea=by(s=>s.x.area),byOwn=by(s=>s.own?shortName(s.own):'Chưa phân công'),byKind=by(s=>s.kind);
+  const byArea=by(s=>s.x.area),byOwn=by(s=>s.own?shortName(s.own):'Chưa phân công'),byKind=by(s=>covNew(s)?'Nhà mới (từ số 171)':s.kind);
   const tbl=(rows,first)=>`<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table><thead><tr><th>${first}</th><th class="r">NT</th><th class="r">NT đủ</th><th class="r">Có CHT</th><th class="r">NVBH</th><th class="r">Định biên NVBH</th><th class="r">Thiếu</th><th class="r">Dư</th><th class="r">Độ phủ</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.k)}</b></td><td class="r num">${r.shops}</td><td class="r num">${r.full}</td><td class="r num">${r.cht}</td><td class="r num">${r.ppl}</td><td class="r num">${r.need}</td><td class="r">${r.gap?`<span class="pill bad">${r.gap}</span>`:'<span class="pill ok">0</span>'}</td><td class="r num">${r.surplus||''}</td><td class="r">${covBar(r.pct)}</td></tr>`).join('')}</tbody></table></div>`;
-  return `<div class="panel mt"><h2>Độ phủ nhân sự khối bán hàng <small>${sh._open?`chỉ tính ${act.length} nhà đang mở bán · `:''}định biên CHV: 1 CHT + 3 NVBH · HV: 1 CHT + 4 NVBH · nhà đủ nhân sự khi đủ NVBH</small></h2>
+  return `<div class="panel mt"><h2>Độ phủ nhân sự khối bán hàng <small>${sh._open?`chỉ tính ${act.length} nhà đang mở bán · `:''}nhà số ≤170: định biên hệ thống CHV 3 NVBH · HV 4 NVBH · nhà từ số 171: cơ chế nhà mới, ≥2 NVBH là đủ</small></h2>
     <div class="stats" style="margin-bottom:12px">
       <div class="stat ${A.pct>=95?'ok':A.pct>=85?'warn':'bad'}"><div class="k">Độ phủ NVBH</div><div class="v">${String(A.pct).replace('.',',')}%</div><div class="s">${A.have}/${A.need} vị trí NVBH theo định biên có người</div></div>
       <div class="stat"><div class="k">Nhà thuốc đủ nhân sự</div><div class="v">${A.full}/${A.shops}</div><div class="s">${Math.round(A.full/A.shops*100)}% nhà ${sh._open?'đang mở bán':'thuốc đang hoạt động'}</div></div>
