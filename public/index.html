@@ -443,7 +443,7 @@ async function init(){
   db.doc('cht/meta').onSnapshot(s=>{S.chtMeta=s.exists?s.data():{};render()},()=>{});
   db.collection('meetings').onSnapshot(snap=>{S.meetings=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection('kadj').onSnapshot(snap=>{S.kadj=snap.docs.map(d=>({id:d.id,...d.data()}));S.kadjLoaded=true;render()},()=>{});
-  db.collection('okrp').onSnapshot(snap=>{S.okrp=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+  db.collection('okrp').onSnapshot(snap=>{S.okrp=snap.docs.map(d=>({id:d.id,...d.data()}));S.loaded.add('okrp');render()},()=>{});
   db.collection('members').onSnapshot(snap=>{S.members=snap.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection('chtplan').onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});S.chtPlan=o;render();setTimeout(chtMigrate,800)},()=>{});
   window.claude.use('mcp').then(m=>{S.mcp=m;render()}).catch(()=>{});
@@ -3946,7 +3946,7 @@ function opFixGot(m,sid){const d=opDoc(m,sid);const fx=((d&&d.objectives)||[]).f
 const _kpiFx=kpiOf;kpiOf=function(m,sid){const k=_kpiFx(m,sid);if(!k||!k.has)return k;const f=opFixGot(m,sid);if(!f)return k;const val=Math.max(0,Math.min(kpCapV(),r1(k.val+f)));return {...k,fix:f,val,pct:r1(val/k.max*100),grade:gradeOf(val/k.max*100)}};
 let _opFxT=0;
 function opFixSweep(){if(S.role==='staff'||!S.canWrite||!S.db||!S.loaded.has('okrp')||!activeStaff().length||Date.now()-_opFxT<120e3)return;_opFxT=Date.now();
-  const ms=[ymOf(TODAY)];if(+TODAY.slice(8,10)>=25)ms.push(ymOf(addDays(TODAY.slice(0,7)+'-01',35)));
+  const ms=[ymOf(addDays(TODAY.slice(0,7)+'-01',-1)),ymOf(TODAY)];if(+TODAY.slice(8,10)>=25)ms.push(ymOf(addDays(TODAY.slice(0,7)+'-01',35)));
   ms.forEach(m=>activeStaff().forEach(s=>{const d=opDoc(m,s.id);if(!d){opSave(opBlank(m,s.id),{}).catch(()=>{});return}
     if(d.status==='approved'&&!(d.objectives||[]).some(o=>o.fixed))return;if(opFixSig(opFixNorm(d.objectives))!==opFixSig(d.objectives))opSave(d,{}).catch(()=>{})}))}
 const _opWaitFx=opWaitN;opWaitN=function(){try{opFixSweep()}catch(_){}return _opWaitFx()};
