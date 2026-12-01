@@ -3958,6 +3958,63 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act="op-e
   if(el.dataset.act==='op-edit-obj'){opFixDlg(d,o);return}
   const f=$('#dlgForm');if(!f.reportValidity())return;const fd=Object.fromEntries(new FormData(f));const g=Math.max(0,Math.min(+o.w,Math.round(+fd.g||0)));
   const objs=(d.objectives||[]).map(x=>x.id===o.id?{...x,gotFix:g,fixNote:(fd.n||'').trim()}:x);opSave(d,{objectives:objs}).then(()=>toast('Đã chấm '+o.area+': '+g+'đ')).catch(()=>{});closeDlg()},true);
+
+/* ===================== Nhân sự hệ thống: Biến động nhân sự theo Tháng / Quý / Năm (Linh yêu cầu 01/12/2026) =====================
+   Tăng mới / nghỉ việc gộp từ sysMonth() của từng tháng trong kỳ → cùng quy tắc với thẻ tháng; tôn trọng bộ lọc tỉnh / QLKV / HCNS phụ trách. */
+S.bv=S.bv||{p:'m',q:'',y:'',list:'h'};
+function bvMonths(){const p=S.bv.p,m=S.month,y=S.bv.y||m.slice(0,4);
+  if(p==='y')return Array.from({length:12},(_,i)=>y+'-'+String(i+1).padStart(2,'0'));
+  if(p==='q'){const q=+(S.bv.q||Math.ceil(+m.slice(5)/3));return [1,2,3].map(i=>y+'-'+String((q-1)*3+i).padStart(2,'0'))}
+  return [m]}
+function bvLabel(){const p=S.bv.p,m=S.month,y=S.bv.y||m.slice(0,4);return p==='y'?'năm '+y:p==='q'?'quý '+['I','II','III','IV'][(+(S.bv.q||Math.ceil(+m.slice(5)/3)))-1]+'/'+y:fmtM(m)}
+const bvGrp=r=>isCHT(r.pos)?'CHT':/bán hàng/i.test(r.pos||'')?'NVBH':/học việc/i.test(r.pos||'')?'Học việc':r.shop?'Khác (nhà thuốc)':'Văn phòng / kho';
+function bvData(){const ms=bvMonths().filter(x=>x<=ymOf(TODAY));const H=new Map(),Q=new Map(),per=[];
+  ms.forEach(m=>{const s=sysMonth(m);per.push({m,h:s.hires.length,q:s.quits.length,e:s.early.length});s.hires.forEach(r=>H.set(r.code+'|'+r.start,r));s.quits.forEach(r=>Q.set(r.code+'|'+r.quit,r))});
+  const hires=[...H.values()].sort((a,b)=>String(b.start).localeCompare(String(a.start))),quits=[...Q.values()].sort((a,b)=>String(b.quit).localeCompare(String(a.quit)));
+  const last=ms.length?monthRange(ms[ms.length-1])[1]:TODAY;const onEnd=sysRows().filter(r=>sysOn(r)&&r.start&&r.start<=last).length;
+  const early=quits.filter(r=>r.start&&diffDays(r.start,r.quit)<=90);return {ms,per,hires,quits,early,onEnd,rate:onEnd+quits.length?r1(quits.length/(onEnd+quits.length)*100):0}}
+function bvPanel(){if(!sysRows().length)return '';const D=bvData(),p=S.bv.p,m=S.month,y=S.bv.y||m.slice(0,4);
+  const yrs=[...new Set(sysRows().map(r=>(r.start||'').slice(0,4)).filter(v=>/^20\d\d$/.test(v)).concat([m.slice(0,4)]))].sort().reverse().slice(0,4);
+  const qv=+(S.bv.q||Math.ceil(+m.slice(5)/3));const net=D.hires.length-D.quits.length;
+  const grp=L=>{const o={};L.forEach(r=>{const g=bvGrp(r);o[g]=(o[g]||0)+1});return o};const gh=grp(D.hires),gq=grp(D.quits);
+  const G=['NVBH','CHT','Học việc','Khác (nhà thuốc)','Văn phòng / kho'].filter(g=>gh[g]||gq[g]);
+  const pv={};D.hires.forEach(r=>{const k=r.area||'Chưa xác định';(pv[k]??={h:0,q:0}).h++});D.quits.forEach(r=>{const k=r.area||'Chưa xác định';(pv[k]??={h:0,q:0}).q++});
+  const PV=Object.entries(pv).sort((a,b)=>(b[1].h+b[1].q)-(a[1].h+a[1].q)||a[0].localeCompare(b[0],'vi'));
+  const L=S.bv.list==='q'?D.quits:D.hires;
+  const pick=p==='m'?`<span class="note">tháng theo ô chọn tháng ở trên (${fmtM(m)})</span>`:
+    `${p==='q'?`<select id="bvQ" aria-label="Chọn quý">${[1,2,3,4].map(i=>`<option value="${i}" ${qv===i?'selected':''}>Quý ${['I','II','III','IV'][i-1]}</option>`).join('')}</select>`:''}<select id="bvY" aria-label="Chọn năm">${yrs.map(v=>`<option ${v===y?'selected':''}>${v}</option>`).join('')}</select>`;
+  return `<div class="panel mt bv"><div class="bv-h"><h2>Biến động nhân sự <small>${bvLabel()}${sfActive()?' · theo bộ lọc đang chọn':''}</small></h2>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="seg">${[['m','Tháng'],['q','Quý'],['y','Năm']].map(([k,l])=>`<button data-act="bv-p" data-v="${k}" aria-pressed="${p===k}">${l}</button>`).join('')}</div>${pick}</div></div>
+  <div class="bv-t">
+    <div class="bv-k ok"><span>Tăng mới</span><b>${nf(D.hires.length)}</b><small>${gh.NVBH||0} NVBH · ${gh.CHT||0} CHT · ${D.hires.length-(gh.NVBH||0)-(gh.CHT||0)} khác</small></div>
+    <div class="bv-k bad"><span>Nghỉ việc</span><b>${nf(D.quits.length)}</b><small>${D.early.length} người nghỉ trong 90 ngày đầu</small></div>
+    <div class="bv-k ${net<0?'bad':net>0?'ok':''}"><span>Chênh lệch (tăng − nghỉ)</span><b>${net>0?'+':''}${nf(net)}</b><small>quân số cuối kỳ ${nf(D.onEnd)} người</small></div>
+    <div class="bv-k ${D.rate>(p==='m'?5:p==='q'?15:40)?'warn':''}"><span>Tỷ lệ nghỉ kỳ</span><b>${String(D.rate).replace('.',',')}%</b><small>nghỉ / (quân số cuối kỳ + nghỉ)</small></div>
+  </div>
+  <div class="bv-g">
+    ${D.per.length>1?`<div class="tbl-wrap"><table><thead><tr><th>Tháng</th><th class="r">Tăng mới</th><th class="r">Nghỉ việc</th><th class="r">Nghỉ ≤90 ngày</th><th class="r">Chênh lệch</th></tr></thead><tbody>${D.per.map(x=>`<tr><td>${fmtM(x.m)}</td><td class="r num">${x.h||''}</td><td class="r num">${x.q||''}</td><td class="r num">${x.e?`<span class="pill bad">${x.e}</span>`:''}</td><td class="r num">${x.h-x.q>0?'+':''}${x.h-x.q||''}</td></tr>`).join('')}<tr class="bv-sum"><td>Cả kỳ</td><td class="r num">${D.hires.length}</td><td class="r num">${D.quits.length}</td><td class="r num">${D.early.length}</td><td class="r num">${net>0?'+':''}${net}</td></tr></tbody></table></div>`:''}
+    <div class="tbl-wrap"><table><thead><tr><th>Nhóm vị trí</th><th class="r">Tăng mới</th><th class="r">Nghỉ việc</th></tr></thead><tbody>${G.map(g=>`<tr><td>${g}</td><td class="r num">${gh[g]||''}</td><td class="r num">${gq[g]||''}</td></tr>`).join('')||'<tr><td colspan="3" class="note">Không có biến động.</td></tr>'}</tbody></table></div>
+    <div class="tbl-wrap" style="max-height:260px;overflow:auto"><table><thead><tr><th>Tỉnh / địa bàn</th><th class="r">Tăng mới</th><th class="r">Nghỉ việc</th></tr></thead><tbody>${PV.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r num">${v.h||''}</td><td class="r num">${v.q||''}</td></tr>`).join('')||'<tr><td colspan="3" class="note">Không có biến động.</td></tr>'}</tbody></table></div>
+  </div>
+  <div class="row mt" style="gap:8px;flex-wrap:wrap"><div class="seg"><button data-act="bv-l" data-v="h" aria-pressed="${S.bv.list!=='q'}">Danh sách tăng mới (${D.hires.length})</button><button data-act="bv-l" data-v="q" aria-pressed="${S.bv.list==='q'}">Danh sách nghỉ việc (${D.quits.length})</button></div><button class="btn sm" data-act="bv-copy">Sao chép danh sách</button></div>
+  <div class="tbl-wrap mt" style="max-height:360px;overflow:auto"><table><thead><tr><th>Nhân sự</th><th>Nơi làm</th><th>Vị trí</th><th>Ngày vào làm</th>${S.bv.list==='q'?'<th>Ngày nghỉ</th><th class="r">Thâm niên</th>':''}</tr></thead><tbody>
+  ${L.map(r=>{const d=S.bv.list==='q'&&r.start?diffDays(r.start,r.quit):null;return `<tr><td><b>${esc(r.name)}</b><div class="mini num">${esc(r.code)}</div></td><td>${esc(sysPlace(r))}<div class="mini">${esc(r.area||'')}</div></td><td>${esc(r.pos||'')}</td><td class="num">${fmtD(r.start)}</td>${S.bv.list==='q'?`<td class="num">${fmtD(r.quit)}</td><td class="r num">${d==null?'':d<=90?`<span class="pill bad">${d} ngày</span>`:d<365?Math.round(d/30)+' tháng':r1(d/365)+' năm'}</td>`:''}</tr>`}).join('')||`<tr><td colspan="6" class="note">Không có ai trong kỳ.</td></tr>`}
+  </tbody></table></div></div>`}
+function bvInject(h){const p=bvPanel();if(!p)return h;const i=h.indexOf('<div class="grid3">');return i<0?h+p:h.slice(0,i)+p+h.slice(i)}
+vSys=function(){if(!sysRows().length)return _vSys0();const bar=sfBar();let html;
+  if(!sfActive())html=bvInject(_vSys0());
+  else{const keepShops=S.shops,keepCache=_sysCache;const set=new Set(sfShops().map(x=>x.code));
+    try{const all=sysRows();const hc=sfHcOn();_sysCache=all.filter(r=>(r.shop&&set.has(r.shop))||(hc&&sfHcRow(r)));S.shops=keepShops.filter(x=>x.type!=='nt'||set.has(x.code));html=bvInject(_vSys0())}
+    finally{S.shops=keepShops;_sysCache=keepCache}}
+  const i=html.indexOf('<div class="stats">');return i>=0?html.slice(0,i)+bar+html.slice(i):html+bar};
+let _bvTxt='';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="bv-"]');if(!b)return;const a=b.dataset.act;
+  if(a==='bv-p'){S.bv.p=b.dataset.v;render();return}
+  if(a==='bv-l'){S.bv.list=b.dataset.v;render();return}
+  if(a==='bv-copy'){const rows=[...document.querySelectorAll('.bv table')].pop();if(!rows)return;const t=[...rows.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>td.innerText.replace(/\s*\n\s*/g,' ').trim()).join('\t')).join('\n');
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Đã sao chép, dán vào Excel được')).catch(()=>toast('Trình duyệt chặn sao chép'))}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='bvQ'){S.bv.q=t.value;render()}else if(t.id==='bvY'){S.bv.y=t.value;render()}});
+document.head.insertAdjacentHTML('beforeend','<style>.bv-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.bv-h h2{margin:0}.bv-t{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}.bv-k{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}.bv-k span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}.bv-k b{display:block;font-size:24px;margin:2px 0}.bv-k small{color:var(--muted);font-size:12px}.bv-k.ok b{color:var(--ok)}.bv-k.bad b{color:var(--bad)}.bv-k.warn b{color:var(--warn,#b45309)}.bv-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:start}.bv-g>*{min-width:0}.bv-sum td{font-weight:700;border-top:2px solid var(--line)}</style>');
 </script>
 </body>
 </html>
