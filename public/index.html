@@ -1150,8 +1150,9 @@ async function refreshRec(silent){
   finally{S.recBusy=false;render()}
 }
 let _recCache=null;
+function recDcSig(){if(recDcSig.o!==S.dcShops){recDcSig.o=S.dcShops;recDcSig.v=JSON.stringify(Object.entries(S.dcShops||{}).map(([k,x])=>[k,x.prov,x.mgr,x.removed,x.sheetSt]))}return recDcSig.v}
 function recRows(){
-  const R=S.rec||{};if(_recCache&&_recCache.src===R&&_recCache.pv===S.pv&&_recCache.sys===S.sys&&_recCache.dc===S.dcShops)return _recCache.d;const ctx=recCtx();
+  const R=S.rec||{};if(_recCache&&_recCache.src===R&&_recCache.pv===S.pv&&_recCache.sys===S.sys&&_recCache.dc===recDcSig())return _recCache.d;const ctx=recCtx();
   let raw=[];try{raw=JSON.parse(R.rowsJson||'[]')}catch(_){}
   const d=raw.map(a=>{const sub=n2d(a[3]),v1=n2d(a[5]),v2=n2d(a[6]),start=n2d(a[9]),quit=n2d(a[10]);const p=(R.pos||[])[a[1]]||'';const st=(R.sts||[])[a[4]]||'';const g=recGrp(p);
     const o=a[7]===-2?'x':a[7]>=0?(R.own||[])[a[7]]:'';const x={code:a[0],p,g,ar:(R.areas||[])[a[2]]||'',sub,st,v1,v2,o,src:a[8],start,quit,ac:n2d(a[11]),lc:a[12]>=0?((R.locs||[])[a[12]]||''):''};
@@ -1169,7 +1170,7 @@ function recRows(){
       if(x.stale&&!(TODAY>x.due)){x.stale='';x.due=''}
     }
     x.over=x.stale?diffDays(x.due,TODAY):0;return x});
-  _recCache={src:R,pv:S.pv,sys:S.sys,dc:S.dcShops,d};return d;
+  _recCache={src:R,pv:S.pv,sys:S.sys,dc:recDcSig(),d};return d;
 }
 const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
 const pctOf=(a,b)=>b?Math.round(a/b*1000)/10:null;
@@ -1744,7 +1745,7 @@ async function refreshLogs(silent){
         const c=catBy(code);let base=lgNum(g(11));if(base==null&&c)base=+c.base||0;const q=lgNum(g(5));
         const pts=lgNum(g(12));es.push({id:'s'+(i+6),d,nod,code,area:g(3)||(c?c.area:''),content:g(4)||(c?c.content:''),qty:q,base,pts,result:g(6),status:g(7)||'Hoàn thành',ontime:g(10),note:g(13)})});
       const old=logDoc(ym,s.id);/* Không ghi đè dữ liệu đã nhập từ file Excel bằng sheet cũ ít dòng hơn */if(old&&old.source==='xlsx'&&es.length<=(old.entries||[]).length){miss.push(tn+' (giữ bản Excel)');continue}
-      await write('logs/'+ym+'_'+s.id,{month:ym,staffId:s.id,penalty:old?.penalty||0,penaltyNote:old?.penaltyNote||'',entries:es,source:'sheet',updatedAt:new Date().toISOString()});n+=es.length;ppl++}
+      /* bỏ qua nếu không đổi – tránh ghi & vẽ lại trang thừa (02/12/2026) */if(!(old&&JSON.stringify(old.entries||[])===JSON.stringify(es)))await write('logs/'+ym+'_'+s.id,{month:ym,staffId:s.id,penalty:old?.penalty||0,penaltyNote:old?.penaltyNote||'',entries:es,source:'sheet',updatedAt:new Date().toISOString()});n+=es.length;ppl++}
     _sum.push(`${fmtM(ym)}: ${nf(n)} dòng của ${ppl} người`);if(miss.length)_miss.push(`${fmtM(ym)} sheet ${miss.join(', ')}`)}catch(e){if(_list.length===1)throw e;_miss.push(`file ${fmtM(_mo)} (kiểm tra link, file phải là Google Trang tính, không phải .xlsx)`)}}
     S.logAt=new Date().toISOString();if(!silent)toast(`Đã cập nhật nhật ký ${_sum.join(' · ')||'—'}`+(_miss.length?` · chưa đọc được ${_miss.join('; ')}`:''));
   }catch(e){if(!silent){const c=e&&e.code;toast(c==='server_not_connected'?'Chưa kết nối Google Sheets':c==='needs_reauth'?'Cần đăng nhập lại Google để đọc sheet nhật ký':c==='tool_error'?'Google Sheets báo lỗi: kiểm tra quyền xem file Báo cáo công việc, và file phải là Google Trang tính (không phải .xlsx)':'Chưa cập nhật được nhật ký, thử lại sau')}}
@@ -1767,7 +1768,7 @@ async function lgFromBuf(buf){const X=await lgLoadXlsx();const wb=X.read(buf,{ty
         const d0=lgDate(g(1),ym);const nod=!d0||ymOf(d0)!==ym;const d=nod?(last||ym+'-01'):d0;last=d;
         const c=catBy(code);let base=lgNum(g(11));if(base==null&&c)base=+c.base||0;const q=lgNum(g(5));
         const pts=lgNum(g(12));es.push({id:'s'+(i+6),d,nod,code,area:g(3)||(c?c.area:''),content:g(4)||(c?c.content:''),qty:q,base,pts,result:g(6),status:g(7)||'Hoàn thành',ontime:g(10),note:g(13)})});
-      const old=logDoc(ym,s.id);await write('logs/'+ym+'_'+s.id,{month:ym,staffId:s.id,penalty:old?.penalty||0,penaltyNote:old?.penaltyNote||'',entries:es,source:'xlsx',updatedAt:new Date().toISOString()});n+=es.length;ppl++}
+      const old=logDoc(ym,s.id);/* bỏ qua nếu không đổi – tránh ghi & vẽ lại trang thừa (02/12/2026) */if(!(old&&JSON.stringify(old.entries||[])===JSON.stringify(es)))await write('logs/'+ym+'_'+s.id,{month:ym,staffId:s.id,penalty:old?.penalty||0,penaltyNote:old?.penaltyNote||'',entries:es,source:'xlsx',updatedAt:new Date().toISOString()});n+=es.length;ppl++}
     return {ym,n,ppl,miss}}
 async function importLogsXlsx(file){if(S.xlsBusy)return;S.xlsBusy=true;render();
   try{const r=await lgFromBuf(await file.arrayBuffer());S.logAt=new Date().toISOString();toast(`Đã nhập nhật ký ${fmtM(r.ym)} từ file Excel: ${nf(r.n)} dòng của ${r.ppl} người`+(r.miss.length?` · chưa đọc được tab ${r.miss.join(', ')}`:''));
@@ -2420,7 +2421,7 @@ function dcDonut(title,parts,big,sub,unit){const tot=parts.reduce((a,p)=>a+(+p[0
   return `<div class="dc-donut"><div class="k">${esc(title)}</div><div class="dc-dn-b"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="${esc(title)} ${esc(big)}"><circle r="${r}" cx="60" cy="60" fill="none" stroke="#e3e8e1" stroke-width="18"/>${segs}<text x="60" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor">${esc(big)}</text><text x="60" y="76" text-anchor="middle" font-size="10" fill="#667">${esc(sub)}</text></svg>
     <ul>${parts.map(p=>`<li><i style="background:${p[1]}"></i>${esc(p[2])} <b>${p[0]}</b></li>`).join('')}</ul></div></div>`}
 function vDc(){if(!S.dcAuto&&S.mcp&&S.canWrite&&S.dcLoaded){S.dcAuto=1;setTimeout(()=>dcSync(true),200)}const {L,T,C}=dcCalc();const f=S.dcF;const dis=S.canWrite?'':'disabled';
-  const provs=[...new Set(L.map(s=>s.prov).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi')),mgrs=[...new Set(L.map(s=>s.mgr).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
+  /* Danh sách QLKV = toàn bộ QLKV trên sheet Theo dõi nhà mới (Data HCNS): nhà đang mở + nhà sắp mở (02/12/2026) */const provs=[...new Set(L.map(s=>s.prov).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi')),mgrs=[...new Set([...L.map(s=>s.mgr),...(S.openShops||[]).map(x=>x.mgr),...Object.values(S.dcShops||{}).filter(x=>!x.removed).map(x=>x.mgr)].map(x=>String(x||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
   const view=L.filter(s=>(!f.prov||s.prov===f.prov)&&(!f.mgr||s.mgr===f.mgr)&&(!f.st||f.st==='open'||f.st==='removed'||(f.st==='done'?s.done:f.st==='notdone'?!s.done:f.st==='thieu'?s.left>0:f.st==='du'?s.left===0:s.mv.some(m=>m.st===f.st))));
   const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`).join('');
   const tools=(S.mcp&&S.canWrite?`<button class="btn pri" data-act="dc-sync" ${S.dcSyncBusy?'disabled':''}>${S.dcSyncBusy?'Đang cập nhật…':'↻ Cập nhật ngay'}</button>`:'')+(S.canWrite?`<button class="btn" data-act="dc-add-shop">+ Thêm nhà mới</button>${!L.length?`<label class="btn">Nhập phương án (.json)<input type="file" id="dcImport" accept=".json" hidden></label>`:''}`:'')+(S.dl?`<button class="btn" data-act="dc-csv">Xuất Excel (CSV)</button>`:'')+`<button class="btn" data-act="dc-copy">Sao chép tóm tắt</button>`;
@@ -4094,6 +4095,13 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act^="dcx
 },true);
 function confirmLike(c){return /^UP\d{6}$/.test(c)}
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='dcxCode'){const p=dcPerson(e.target.value);const n=$('#dcxName');if(n)n.value=p?p.name:'(không thấy trên DSNS)';const fr=$('#dcxFrom');if(fr&&!fr.value&&p&&p.shop)fr.value=dcNT(p.shop)}});
+
+/* ===== Hiệu năng (02/12/2026): gộp các lần vẽ lại trang do dữ liệu đổ về liên tục (nhiều onSnapshot cùng lúc) – tối đa ~6 lần/giây;
+   thao tác của người dùng (bấm, gõ, chọn) vẫn vẽ lại ngay ===== */
+const _renderNow=render;let _rLast=0,_rT=0;
+render=function(){const now=performance.now();const ev=window.event;const user=ev&&/^(click|change|input|keydown|submit|pointerdown|hashchange|popstate)$/.test(ev.type);
+  if(user||now-_rLast>160){if(_rT){clearTimeout(_rT);_rT=0}_rLast=now;return _renderNow()}
+  if(!_rT)_rT=setTimeout(()=>{_rT=0;_rLast=performance.now();_renderNow()},Math.max(20,160-(now-_rLast)))};
 </script>
 </body>
 </html>
