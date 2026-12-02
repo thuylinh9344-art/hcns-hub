@@ -2387,7 +2387,7 @@ async function dcSync(silent){if(!S.mcp||S.dcSyncBusy)return;if(!S.dcLoaded){if(
     let add=0,upd=0,opened=0;const now=new Date().toISOString();const openL=[];
     for(const r of v){let code=String(r[0]||'').trim().toUpperCase();if(!/^SHOP/.test(code))continue;code=SHOP_ALIAS[code]||code;
       const g=j=>String(r[j]??'').trim();const addr=g(1),prov=dcProvFix(g(2)),mgr=g(3),hd=g(4),dk=g(5),st=g(6),open=parseDsnsDate(g(7)),gc=g(8);
-      const cur=S.dcShops[code];const isOpen=/^mở bán$/i.test(st);const pending=!isOpen&&(/chưa mở/i.test(st)||(!st&&!!addr));
+      const cur=S.dcShops[code];const isOpen=/^mở bán$/i.test(st);/* Tuân thủ sheet Theo dõi nhà mới (Data HCNS): mọi tình trạng khác Mở bán/Đóng (Chưa mở bán, Thi công, Chờ thẩm định…) đều là nhà sắp mở – 02/12/2026 */const pending=!isOpen&&(!!st||!!addr);
       const isClosed=/đóng/i.test(st)||/đóng điểm|đã đóng|dừng bán/i.test(gc);
       if(isClosed){if(cur&&cur.sheetSt!=='Đóng điểm'){await write('dcshop/'+code,{...cur,sheetSt:'Đóng điểm',closedAt:now,syncAt:now});upd++}continue}
       if(isOpen)openL.push({code,prov,mgr,open:open||''});
@@ -2420,7 +2420,7 @@ function dcDonut(title,parts,big,sub,unit){const tot=parts.reduce((a,p)=>a+(+p[0
   return `<div class="dc-donut"><div class="k">${esc(title)}</div><div class="dc-dn-b"><svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="${esc(title)} ${esc(big)}"><circle r="${r}" cx="60" cy="60" fill="none" stroke="#e3e8e1" stroke-width="18"/>${segs}<text x="60" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor">${esc(big)}</text><text x="60" y="76" text-anchor="middle" font-size="10" fill="#667">${esc(sub)}</text></svg>
     <ul>${parts.map(p=>`<li><i style="background:${p[1]}"></i>${esc(p[2])} <b>${p[0]}</b></li>`).join('')}</ul></div></div>`}
 function vDc(){if(!S.dcAuto&&S.mcp&&S.canWrite&&S.dcLoaded){S.dcAuto=1;setTimeout(()=>dcSync(true),200)}const {L,T,C}=dcCalc();const f=S.dcF;const dis=S.canWrite?'':'disabled';
-  const provs=[...new Set(L.map(s=>s.prov).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi')),mgrs=[...new Set([...L.map(s=>s.mgr),...Object.values(S.dcShops||{}).filter(s=>!s.removed).flatMap(s=>[s.mgr,s.sheetMgr])].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
+  const provs=[...new Set(L.map(s=>s.prov).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi')),mgrs=[...new Set(L.map(s=>s.mgr).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
   const view=L.filter(s=>(!f.prov||s.prov===f.prov)&&(!f.mgr||s.mgr===f.mgr)&&(!f.st||f.st==='open'||f.st==='removed'||(f.st==='done'?s.done:f.st==='notdone'?!s.done:f.st==='thieu'?s.left>0:f.st==='du'?s.left===0:s.mv.some(m=>m.st===f.st))));
   const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${v}" ${cur===v?'selected':''}>${l}</option>`).join('');
   const tools=(S.mcp&&S.canWrite?`<button class="btn pri" data-act="dc-sync" ${S.dcSyncBusy?'disabled':''}>${S.dcSyncBusy?'Đang cập nhật…':'↻ Cập nhật ngay'}</button>`:'')+(S.canWrite?`<button class="btn" data-act="dc-add-shop">+ Thêm nhà mới</button>${!L.length?`<label class="btn">Nhập phương án (.json)<input type="file" id="dcImport" accept=".json" hidden></label>`:''}`:'')+(S.dl?`<button class="btn" data-act="dc-csv">Xuất Excel (CSV)</button>`:'')+`<button class="btn" data-act="dc-copy">Sao chép tóm tắt</button>`;
