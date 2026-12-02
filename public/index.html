@@ -4033,6 +4033,32 @@ vCoverage=function(sh,m){let U=[];try{U=pvUniverse().filter(x=>x.st==='open')}ca
   const by=new Map(sh.map(s=>[s.x.code,s]));
   const L=U.map(u=>by.get(u.code)||{x:shopObj(u.code)||{code:u.code,type:'nt',area:u.prov||'Chưa xác định'},...shopStaff(u.code),own:shopOwner(u.code,m),hires:0,quits:0});
   L._open=true;return _vCovOpen(L,m)};
+
+/* ===================== Tổng quan: Điểm bán – số nhà đang mở / chưa mở / theo quản lý (Linh 02/12/2026) =====================
+   Nguồn: sheet Theo dõi nhà mới (đồng bộ ở mục Điều chuyển): Tình trạng "Mở bán" = đang mở; nhà chưa mở bán đang theo dõi = chưa mở; bỏ nhà đã đóng/đã loại. */
+S.dbOpenL=S.dbOpenL||false;
+function dbData(){const open=(S.openShops||[]).filter(x=>x&&x.code&&!(typeof dcClosed==='function'&&dcClosed(x.code)));const oset=new Set(open.map(x=>x.code));
+  const soon=Object.entries(S.dcShops||{}).filter(([id,s])=>!s.removed&&!oset.has(id)&&s.sheetSt!=='Mở bán'&&!(typeof dcClosed==='function'&&dcClosed(id))).map(([id,s])=>({code:id,prov:s.prov||s.sheetProv||'',mgr:s.mgr||s.sheetMgr||'',ready:/xong/i.test(s.hd||'')&&/xong/i.test(s.dk||''),note:s.sheetNote||'',st:s.sheetSt||''}));
+  const by={};const k=m=>(m||'').trim()||'Chưa có quản lý';
+  open.forEach(x=>{(by[k(x.mgr)]??={o:0,s:0,r:0}).o++});soon.forEach(x=>{const b=(by[k(x.mgr)]??={o:0,s:0,r:0});b.s++;if(x.ready)b.r++});
+  return {open,soon,by:Object.entries(by).sort((a,b)=>(b[1].o+b[1].s)-(a[1].o+a[1].s)||a[0].localeCompare(b[0],'vi'))}}
+function dbPanel(){if(!S.openShops||!S.openShops.length)return '';const D=dbData();const ready=D.soon.filter(x=>x.ready).length;const no=c=>String(c).replace(/^SHOP0*/,'');
+  return `<div class="panel db-p"><div class="db-h"><h2>Điểm bán <small>theo sheet Theo dõi nhà mới</small></h2><button class="btn sm" data-act="db-list">${S.dbOpenL?'Ẩn':'Xem'} danh sách nhà chưa mở</button></div>
+  <div class="db-t">
+    <div class="db-k"><span>Tổng điểm bán</span><b>${nf(D.open.length+D.soon.length)}</b><small>đang mở + chưa mở</small></div>
+    <div class="db-k ok"><span>Nhà đang mở bán</span><b>${nf(D.open.length)}</b><small>${D.open.length+D.soon.length?Math.round(D.open.length/(D.open.length+D.soon.length)*100):0}% tổng điểm bán</small></div>
+    <div class="db-k warn"><span>Nhà chưa mở bán</span><b>${nf(D.soon.length)}</b><small>${ready} nhà đã xong HĐ + ĐK · ${D.soon.length-ready} đang làm</small></div>
+    <div class="db-k"><span>Số quản lý</span><b>${nf(D.by.filter(([m])=>m!=='Chưa có quản lý').length)}</b><small>có nhà đang mở hoặc chưa mở</small></div>
+  </div>
+  <div class="tbl-wrap"><table><thead><tr><th>Quản lý</th><th class="r">Đang mở bán</th><th class="r">Chưa mở bán</th><th class="r">Trong đó xong HĐ + ĐK</th><th class="r">Tổng</th></tr></thead><tbody>
+  ${D.by.map(([m,b])=>`<tr><td><b>${esc(m)}</b></td><td class="r num">${b.o||''}</td><td class="r num">${b.s||''}</td><td class="r num">${b.r||''}</td><td class="r num"><b>${b.o+b.s}</b></td></tr>`).join('')}
+  <tr class="db-sum"><td>Tổng cộng</td><td class="r num">${D.open.length}</td><td class="r num">${D.soon.length}</td><td class="r num">${ready}</td><td class="r num">${D.open.length+D.soon.length}</td></tr></tbody></table></div>
+  ${S.dbOpenL?`<div class="tbl-wrap mt"><table><thead><tr><th>Nhà</th><th>Tỉnh</th><th>Quản lý</th><th>HĐ + ĐK</th><th>Trạng thái</th></tr></thead><tbody>${D.soon.sort((a,b)=>(+no(a.code)||999)-(+no(b.code)||999)).map(x=>`<tr><td><b>NT ${esc(no(x.code))}</b></td><td>${esc(x.prov)}</td><td>${esc(x.mgr)}</td><td>${x.ready?'<span class="pill ok">Đã xong</span>':'<span class="pill warn">Đang làm</span>'}</td><td>${esc(x.note||x.st)}</td></tr>`).join('')||'<tr><td colspan="5" class="note">Không có nhà chưa mở.</td></tr>'}</tbody></table></div>`:''}
+  </div>`}
+const _vOvDb=vOverview2;
+vOverview2=function(){const h=_vOvDb();if(S.role==='staff')return h;const p=dbPanel();if(!p)return h;const i=h.indexOf('<div class="panel ov-main">');return i<0?h+p:h.slice(0,i)+p+h.slice(i)};
+document.addEventListener('click',e=>{if(e.target.closest('[data-act="db-list"]')){S.dbOpenL=!S.dbOpenL;render()}});
+document.head.insertAdjacentHTML('beforeend','<style>.db-p{margin-bottom:16px}.db-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.db-h h2{margin:0}.db-t{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}.db-k{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}.db-k span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}.db-k b{display:block;font-size:24px;margin:2px 0}.db-k small{color:var(--muted);font-size:12px}.db-k.ok b{color:var(--ok)}.db-k.warn b{color:var(--warn,#b45309)}.db-sum td{font-weight:700;border-top:2px solid var(--line)}</style>');
 </script>
 </body>
 </html>
