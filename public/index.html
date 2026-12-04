@@ -4102,6 +4102,14 @@ const _renderNow=render;let _rLast=0,_rT=0;
 render=function(){const now=performance.now();const ev=window.event;const user=ev&&/^(click|change|input|keydown|submit|pointerdown|hashchange|popstate)$/.test(ev.type);
   if(user||now-_rLast>160){if(_rT){clearTimeout(_rT);_rT=0}_rLast=now;return _renderNow()}
   if(!_rT)_rT=setTimeout(()=>{_rT=0;_rLast=performance.now();_renderNow()},Math.max(20,160-(now-_rLast)))};
+/* ===================== Linh 04/12/2026: hợp nhất "Báo cáo tuần" vào mục "Báo cáo" – chọn Tuần / Tháng / Quý ===================== */
+{const i=VIEWS.findIndex(v=>v[0]==='bao-cao-tuan');if(i>=0)VIEWS.splice(i,1)}
+const repToWeek=()=>{S.view='bao-cao';S.rep.type='tuan';try{history.replaceState(null,'','#bao-cao')}catch(_){}};
+if(S.view==='bao-cao-tuan'||location.hash==='#bao-cao-tuan'){repToWeek();setTimeout(()=>{try{render()}catch(_){}},0)}
+window.addEventListener('hashchange',()=>{if(location.hash==='#bao-cao-tuan'){repToWeek();render()}});
+const repSeg=()=>`<div class="seg">${[['tuan','Tuần'],['thang','Tháng'],['quy','Quý']].map(([k,l])=>`<button data-act="rep-type" data-v="${k}" aria-pressed="${S.rep.type===k}">${l}</button>`).join('')}</div>`;
+const _vReportM=vReport;
+vReport=function(){if((S.rep.type||'tuan')==='tuan')return vWeekly().replace('<div class="tools">','<div class="tools">'+repSeg());return _vReportM()};
 </script>
 </body>
 </html>
