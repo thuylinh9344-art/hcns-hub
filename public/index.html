@@ -3772,7 +3772,7 @@ function recLateSync(){if(S.role==='staff'||!S.canWrite||!S.db||!S.rec||!S.rec.r
 /* ===================== Báo cáo tuần dashboard v3 (Linh yêu cầu 27/11/2026): bố cục gọn, khoa học — mục đánh số, mỗi mục = khối số liệu trên + ý chính dưới ===================== */
 const _wdData2=wdData;
 wdData=function(d){const lk=wkLock();if(lk&&lk.charts)return lk.charts;const o=_wdData2(d);
-  try{const {C}=dcCalc();const p=x=>({tot:x.tot,done:x.done,doneReal:x.doneReal,doneMv:x.doneMv,miss:x.miss,lack:x.lack,cov:x.cov,openN:x.openN,soonN:x.soonN});o.cov={all:{...C.all},nw:p(C.nw),old:p(C.old)}}catch(_){o.cov=null}
+  try{const {C}=dcCalc();const p=x=>({tot:x.tot,done:x.done,doneReal:x.doneReal,doneMv:x.doneMv,miss:x.miss,lack:x.lack,cov:x.cov,openN:x.openN,soonN:x.soonN});o.cov={all:{tot:C.open.tot,done:C.open.done,lack:C.open.lack,cov:C.open.cov,soon:C.soon.tot},nw:p(C.nw),old:p(C.old)} /* Linh 04/12/2026: Toàn hệ thống trong BC tuần chỉ tính nhà đã mở bán */}catch(_){o.cov=null}
   return o};
 const W3=v=>v==null?'—':String(r1(v)).replace('.',',')+'%';
 function w3Head(n,t,sub,s){const st=s&&s.sk?wbSt(s):'';return `<div class="s3h"><b class="no">${n}</b><h3>${esc(t)}</h3>${sub?`<small>${esc(sub)}</small>`:''}${st?`<span class="st ${st}">${WB_ST[st][0]}</span>`:''}</div>`}
@@ -3793,7 +3793,7 @@ function w3Cv(C){if(!C)return '<p class="mu">Chưa có dữ liệu hồ sơ.</p>
   <div class="lg3"><span><i class="b1"></i>CV nhận</span><span><i class="b2"></i>PV vòng 1</span><span><i class="b3"></i>Nhận việc</span></div>`}
 function w3Cov(V){if(!V)return '<p class="mu">Chưa có dữ liệu nhà mới.</p>';const A=V.all,N=V.nw;const cl=v=>v>=80?'ok':v>=50?'warn':'bad';
   const seg=(a,b,c,t)=>{const w=v=>t?v/t*100:0;return `<div class="sg3"><u class="g1" style="width:${w(a)}%"></u><u class="g2" style="width:${w(b)}%"></u><u class="g3" style="width:${w(c)}%"></u><em style="left:80%"></em></div>`};
-  return `<div class="cov3"><div class="cv-a"><span>Toàn hệ thống</span><b class="${cl(A.cov)}">${W3(A.cov)}</b><small>${nf(A.done)}/${nf(A.tot)} nhà đủ người · thiếu ${nf(A.lack)} người</small></div>
+  return `<div class="cov3"><div class="cv-a"><span>Toàn hệ thống · nhà đã mở bán</span><b class="${cl(A.cov)}">${W3(A.cov)}</b><small>${nf(A.done)}/${nf(A.tot)} nhà đủ người · thiếu ${nf(A.lack)} người${A.soon?` · chưa tính ${nf(A.soon)} nhà chưa mở`:''}</small></div>
   <div class="cv-n"><div class="cvt"><span>Nhà mới · NT ≥ 171 <small>${N.tot} nhà · ${N.openN||0} đã mở · ${N.soonN||0} chưa mở</small></span><b class="${cl(N.cov)}">${W3(N.cov)}</b></div>${seg(N.doneReal,N.doneMv,N.miss,N.tot)}
     <div class="lg3 l"><span><i class="g1"></i>Đủ bằng nhân sự thực tế <b>${N.doneReal}</b></span><span><i class="g2"></i>Đủ nhờ điều động <b>${N.doneMv}</b></span><span><i class="g3"></i>Chưa đủ 2 người <b>${N.miss}</b></span><span>Mục tiêu 80% · cần thêm <b class="bad">${nf(N.lack)} người</b></span></div></div></div>`}
 wdHtml=function(d){const B=wbBrief(d),C=wdData(d);const by=wrNote('by')||S.who||'';const lk=wkLock();const sec=k=>B.secs.find(s=>s.k===k)||{h:'',n:'',sub:''};
