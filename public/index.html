@@ -346,11 +346,11 @@ const qOf=s=>s.slice(0,4)+'-Q'+(Math.floor((+s.slice(5,7)-1)/3)+1);
 const fmtD=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'—';
 const fmtDY=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'—';
 const fmtM=m=>'T'+(+m.slice(5,7))+'/'+m.slice(0,4);
-const fmtQ=q=>'Quý '+['I','II','III','IV'][+q.slice(-1)-1]+'/'+q.slice(0,4);
+const fmtQ=q=>/-Y$/.test(q)?'Cả năm '+q.slice(0,4):'Quý '+['I','II','III','IV'][+q.slice(-1)-1]+'/'+q.slice(0,4);
 /* Tuần báo cáo của phòng HCNS: từ thứ 6 tuần này đến hết thứ 5 tuần sau */
 function weekRange(s){const d=pd(s);const wd=(d.getDay()+2)%7;const a=addDays(s,-wd);return [a,addDays(a,6)]}
 function monthRange(m){const a=m+'-01';const d=pd(a);d.setMonth(d.getMonth()+1);d.setDate(0);return [a,iso(d)]}
-function quarterRange(q){const y=+q.slice(0,4),k=+q.slice(-1);return [y+'-'+pad((k-1)*3+1)+'-01',iso(new Date(y,k*3,0))]}
+function quarterRange(q){const y=+q.slice(0,4);if(/-Y$/.test(q))return [y+'-01-01',y+'-12-31'];const k=+q.slice(-1);return [y+'-'+pad((k-1)*3+1)+'-01',iso(new Date(y,k*3,0))]}
 function monthsOfQ(q){const y=q.slice(0,4),k=+q.slice(-1);return [0,1,2].map(i=>y+'-'+pad((k-1)*3+1+i))}
 const inR=(s,[a,b])=>!!s&&s>=a&&s<=b;
 const r1=n=>Math.round(n*10)/10, r3=n=>Math.round(n*1000)/1000;
@@ -957,11 +957,11 @@ function hrIssuesText(y){return `DỮ LIỆU DSNS U CẦN KIỂM TRA – ${fmtDY
 
 /* ===================== OKR ===================== */
 function vOkr(){
-  const qs=[...new Set([qOf(TODAY),...S.okrs.map(o=>o.quarter)])].sort().reverse();if(!qs.includes(S.okrQ))qs.unshift(S.okrQ);
+  const qs=[...new Set([qOf(TODAY),'2027-Y','2027-Q1','2027-Q2','2027-Q3','2027-Q4',...S.okrs.map(o=>o.quarter)])].sort().reverse(); /* Linh 04/12/2026: thêm OKR năm 2027 */if(!qs.includes(S.okrQ))qs.unshift(S.okrQ);
   const list=S.okrs.filter(o=>o.quarter===S.okrQ).sort((a,b)=>(a.order??99)-(b.order??99));
   const avg=list.length?Math.round(list.reduce((a,o)=>a+okrProgress(o),0)/list.length):0;
   const qr=quarterRange(S.okrQ);const elapsed=Math.max(0,Math.min(100,Math.round(diffDays(qr[0],TODAY)/diffDays(qr[0],qr[1])*100)));
-  return head('OKR phòng HCNS',`${fmtQ(S.okrQ)} · tiến độ chung ${avg}% · thời gian quý đã qua ${elapsed}%`,`<select id="okrQ">${qs.map(q=>`<option value="${q}" ${q===S.okrQ?'selected':''}>${fmtQ(q)}</option>`).join('')}</select><button class="btn pri" data-act="new-okr">+ Thêm mục tiêu</button>`)+
+  return head('OKR phòng HCNS',`${fmtQ(S.okrQ)} · tiến độ chung ${avg}% · thời gian ${/-Y$/.test(S.okrQ)?'năm':'quý'} đã qua ${elapsed}%`,`<select id="okrQ">${qs.map(q=>`<option value="${q}" ${q===S.okrQ?'selected':''}>${fmtQ(q)}</option>`).join('')}</select><button class="btn pri" data-act="new-okr">+ Thêm mục tiêu</button>`)+
   (list.length?`<div class="stack">${list.map(o=>{const p=okrProgress(o);const linked=S.tasks.filter(t=>t.okrId===o.id);const st=p>=elapsed?['ok','Đúng tiến độ']:p>=elapsed-20?['warn','Cần theo dõi']:['bad','Chậm tiến độ'];
     return `<div class="panel okr"><div class="obj"><div style="min-width:0"><b>${esc(o.objective)}</b><div class="note">${esc(o.owner?staffName(o.owner):'Toàn phòng')} · ${linked.length} việc liên kết (${linked.filter(isDone).length} xong)</div></div><div class="row"><span class="pill ${st[0]}">${st[1]}</span><b class="num" style="font-size:18px">${p}%</b><button class="btn sm" data-act="edit-okr" data-id="${o.id}">Sửa</button></div></div>
     <div class="bar"><i class="${st[0]}" style="width:${p}%"></i></div>
@@ -1087,7 +1087,7 @@ function shopDlg(i){const isNew=i==null;const x=isNew?{code:'',area:'',type:'nt'
 function okrDlg(o){const isNew=!o;o=o||{quarter:S.okrQ,objective:'',owner:'',krs:[{title:'',target:'',current:0,unit:''}]};
   openDlg(isNew?'Thêm mục tiêu OKR':'Sửa mục tiêu OKR',`<div class="form">
     <label class="full">Mục tiêu (Objective)<input name="objective" required value="${esc(o.objective)}"></label>
-    <label>Quý<input name="quarter" value="${esc(o.quarter)}" placeholder="2026-Q4" pattern="\\d{4}-Q[1-4]"></label>
+    <label>Kỳ (quý hoặc cả năm)<input name="quarter" value="${esc(o.quarter)}" placeholder="2027-Q1 hoặc 2027-Y (cả năm)" pattern="\\d{4}-(Q[1-4]|Y)"></label>
     <label>Phụ trách chính<select name="owner"><option value="">Toàn phòng</option>${activeStaff().map(s=>`<option value="${s.id}" ${o.owner===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
     <div class="full" style="grid-column:1/-1"><b style="font-size:13px;display:block;margin-bottom:6px">Kết quả then chốt (KR): tên · chỉ tiêu · đơn vị</b><div id="krRows">${(o.krs||[]).map(krRow).join('')}</div><button type="button" class="btn sm" data-act="add-kr">+ Thêm KR</button></div>
   </div>`,`<div>${!isNew?delBtn('del-okr',o.id,'Xóa mục tiêu'):''}</div><div class="row"><button type="button" class="btn" data-act="close">Hủy</button><button type="submit" class="btn pri" data-act="save-okr" data-id="${isNew?'':o.id}">Lưu</button></div>`)}
@@ -2625,7 +2625,7 @@ function opPerson(sid,tools){
   const staff=S.role==='staff',q=S.opQ;const s=S.staff.find(x=>x.id===sid)||{id:sid,name:staffName(sid)};
   const d=opDoc(q,sid);const doc=opLive(d)||opBlank(q,sid);const E=opEntries(sid,q);const st=OP_ST[doc.status||'draft'];const ed=S.canWrite&&(opEditable(d)||!staff);
   const p=opPct(doc);const qr=monthRange(q);const elapsed=Math.max(0,Math.min(100,Math.round(diffDays(qr[0],TODAY)/diffDays(qr[0],qr[1])*100)));
-  const deptOkr=S.okrs.filter(o=>o.quarter===qOf(q+'-01'));
+  const deptOkr=S.okrs.filter(o=>o.quarter===qOf(q+'-01')||o.quarter===q.slice(0,4)+'-Y');
   const objs=(doc.objectives||[]);
   let bar='';
   if(doc.status==='returned'&&doc.review&&doc.review.note)bar=`<div class="wb-warn">Chị Linh trả lại để sửa: ${esc(doc.review.note)}</div>`;
