@@ -4110,6 +4110,22 @@ window.addEventListener('hashchange',()=>{if(location.hash==='#bao-cao-tuan'){re
 const repSeg=()=>`<div class="seg">${[['tuan','Tuần'],['thang','Tháng'],['quy','Quý']].map(([k,l])=>`<button data-act="rep-type" data-v="${k}" aria-pressed="${S.rep.type===k}">${l}</button>`).join('')}</div>`;
 const _vReportM=vReport;
 vReport=function(){if((S.rep.type||'tuan')==='tuan')return vWeekly().replace('<div class="tools">','<div class="tools">'+repSeg());return _vReportM()};
+/* ===================== Linh 04/12/2026: gán dự kiến OKR năm 2027 (250 nhà thuốc) – các KR nhập tay, sửa được bằng nút "Sửa" ===================== */
+const OKR27=[
+ {id:'okr2027_qlkv',order:1,objective:'Đủ đội ngũ Quản lý khu vực cho 250 nhà thuốc (mỗi QLKV tối thiểu 10 nhà)',krs:[
+   {title:'Quân số QLKV cuối năm (hiện 15)',target:25,unit:'người'},
+   {title:'Tuyển mới QLKV (gồm bù người nghỉ)',target:12,unit:'người'}]},
+ {id:'okr2027_nvbh',order:2,objective:'Đáp ứng dược sĩ bán hàng cho 250 nhà thuốc',krs:[
+   {title:'Quân số NVBH cuối năm (bình quân 3,5 NVBH/nhà; hiện 520)',target:875,unit:'người'},
+   {title:'Tuyển mới NVBH trong năm (gồm bù người nghỉ)',target:670,unit:'người'},
+   {title:'Tỷ lệ giữ chân NVBH trong năm (tỷ lệ nghỉ ≤ 30%)',target:70,unit:'%'},
+   {title:'Độ phủ nhân sự nhà đang mở bán',target:95,unit:'%'}]}];
+let _okr27Busy=false;
+function okr27Seed(){if(_okr27Busy||!S.loaded||!S.loaded.has('okrs')||S.role!=='admin'||!S.canWrite)return;
+  if(S.okrs.some(o=>o.quarter==='2027-Y'))return;let done=false;try{done=localStorage.getItem('okr2027Seeded')==='1'}catch(_){}if(done)return;
+  _okr27Busy=true;Promise.all(OKR27.map(o=>write('okrs/'+o.id,{objective:o.objective,quarter:'2027-Y',owner:'',order:o.order,krs:o.krs.map(k=>({...k,current:0,src:'manual'}))})))
+   .then(()=>{try{localStorage.setItem('okr2027Seeded','1')}catch(_){}toast('Đã gán dự kiến OKR năm 2027')}).catch(()=>{}).finally(()=>{_okr27Busy=false})}
+setInterval(okr27Seed,3000);
 </script>
 </body>
 </html>
