@@ -1733,7 +1733,7 @@ const lgNum=v=>{let s=String(v??'').trim();if(!s)return null;if(s.includes(',')&
 const lgDate=(v,ym)=>{const m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return '';const a=+m[1],b=+m[2],tm=+ym.slice(5,7);let d,mo;if(b===tm){d=a;mo=b}else if(a===tm){d=b;mo=a}else if(a>12){d=a;mo=b}else{d=a;mo=b}return `${m[3]}-${pad(mo)}-${pad(d)}`};
 async function refreshLogs(silent){
   if(!S.mcp||S.logBusy)return;S.logBusy=true;_lgTried=Date.now();if(!silent)render();
-  try{const _sum=[],_miss=[];const _list=lgListM();for(const [_mo,_sid] of _list){if(!LOG_XLSX[_mo]){try{const r=await lgMirror(_mo,silent);if(r){_sum.push(`${fmtM(r.ym)} (bản sao đồng bộ): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}}catch(_){}if(!_sid)continue}if(LOG_XLSX[_mo]&&window.HUB_STANDALONE){try{const res=await S.mcp.callTool('Google Drive','download',{fileId:LOG_XLSX[_mo]},{silent:!!silent});const r=await lgFromBuf(res.payload.buf);_sum.push(`${fmtM(r.ym)} (file Excel): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}catch(e){try{const r=await lgMirror(_mo,silent);if(r){_sum.push(`${fmtM(r.ym)} (bản sao đồng bộ): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}}catch(_){}(S.logErr??={})[_mo]=(e&&e.code)||'error';if(!silent)_miss.push(`file Excel ${fmtM(_mo)} (${e&&e.code==='needs_reauth'?'bấm lại để cấp quyền đọc Drive':'chưa tải được'})`);/* File Excel là nguồn chính: không đọc lại bản Google Sheet cũ (đã ngừng cập nhật từ 20/11) để khỏi ghi đè nhật ký mới bằng dữ liệu cũ */continue}}
+  try{const _sum=[],_miss=[];const _list=lgListM();for(const [_mo,_sid] of _list){if(!LOG_XLSX[_mo]||!window.HUB_STANDALONE){try{const r=await lgMirror(_mo,silent);if(r){_sum.push(`${fmtM(r.ym)} (bản sao đồng bộ): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}}catch(_){}if(!_sid)continue}if(LOG_XLSX[_mo]&&window.HUB_STANDALONE){try{const res=await S.mcp.callTool('Google Drive','download',{fileId:LOG_XLSX[_mo]},{silent:!!silent});const r=await lgFromBuf(res.payload.buf,_mo);_sum.push(`${fmtM(r.ym)} (file Excel): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}catch(e){try{const r=await lgMirror(_mo,silent);if(r){_sum.push(`${fmtM(r.ym)} (bản sao đồng bộ): ${nf(r.n)} dòng của ${r.ppl} người`);if(r.miss.length)_miss.push(`${fmtM(r.ym)} tab ${r.miss.join(', ')}`);(S.logOk??={})[_mo]=new Date().toISOString();if(S.logErr&&S.logErr[_mo])delete S.logErr[_mo];continue}}catch(_){}(S.logErr??={})[_mo]=(e&&e.code)||'error';if(!silent)_miss.push(`file Excel ${fmtM(_mo)} (${e&&e.code==='needs_reauth'?'bấm lại để cấp quyền đọc Drive':'chưa tải được'})`);/* File Excel là nguồn chính: không đọc lại bản Google Sheet cũ (đã ngừng cập nhật từ 20/11) để khỏi ghi đè nhật ký mới bằng dữ liệu cũ */continue}}
     try{const get=async rg=>{const res=await S.mcp.callTool('Google Sheets','get_values',{spreadsheetId:_sid,range:rg},{cache:false,silent:!!silent});return (res.payload&&res.payload.values)||[]};
     const k=await get("'Khung'!B3");const mm=String((k[0]||[])[0]||'').match(/(\d{1,2})\/(\d{4})/);/* tháng lấy theo link đã đăng ký cho tháng đó (ô Khung!B3 có thể chưa đổi) */const ym=_mo||(mm?`${mm[2]}-${pad(+mm[1])}`:ymOf(TODAY));
     const byCode={};S.staff.forEach(s=>{if(s.code)byCode[String(s.code).trim().toUpperCase()]=s});let n=0,ppl=0;const miss=[];
@@ -1741,7 +1741,7 @@ async function refreshLogs(silent){
       const mc=String((v[0]||[])[0]||'').match(/UP\d{6}/i);const s=mc&&byCode[mc[0].toUpperCase()];if(!s){miss.push(tab);continue}
       const es=[];let last='';
       v.slice(4).forEach((r,i)=>{const g=j=>String(r[j]??'').trim();const code=g(2);if(!code&&!g(4)&&!g(6))return;
-        const d0=lgDate(g(1),ym);const nod=!d0||ymOf(d0)!==ym;const d=nod?(last||ym+'-01'):d0;last=d;
+        const d0=lgDate(g(1),ym);/* 05/12/2026: dòng ghi ngày của tháng khác (copy từ tháng trước) thì bỏ, không dồn vào tháng này */if(d0&&ymOf(d0)!==ym)return;const nod=!d0;const d=nod?(last||ym+'-01'):d0;last=d;
         const c=catBy(code);let base=lgNum(g(11));if(base==null&&c)base=+c.base||0;const q=lgNum(g(5));
         const pts=lgNum(g(12));es.push({id:'s'+(i+6),d,nod,code,area:g(3)||(c?c.area:''),content:g(4)||(c?c.content:''),qty:q,base,pts,result:g(6),status:g(7)||'Hoàn thành',ontime:g(10),note:g(13)})});
       const old=logDoc(ym,s.id);/* Không ghi đè dữ liệu đã nhập từ file Excel bằng sheet cũ ít dòng hơn */if(old&&old.source==='xlsx'&&es.length<=(old.entries||[]).length){miss.push(tn+' (giữ bản Excel)');continue}
@@ -1757,15 +1757,15 @@ function lgLoadXlsx(){if(window.XLSX)return Promise.resolve(window.XLSX);return 
 const lgXDate=v=>{if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()}if(v instanceof Date)return pad(v.getDate())+'/'+pad(v.getMonth()+1)+'/'+v.getFullYear();return String(v??'')};
 /* File Excel nhật ký từng tháng trên Drive (team đang ghi vào file .xlsx) – web.app tự tải về đọc */
 const LOG_XLSX={'2026-11':'1PN8kxyDYDVK44i5pF7lwbJd5_rbzErrF'};
-async function lgFromBuf(buf){const X=await lgLoadXlsx();const wb=X.read(buf,{type:'array'});
+async function lgFromBuf(buf,ymF){const X=await lgLoadXlsx();const wb=X.read(buf,{type:'array'});
     const tab=n=>{const w=wb.Sheets[n]||wb.Sheets[Object.keys(wb.Sheets).find(k=>k.normalize('NFC').trim()===n.normalize('NFC'))||''];return w?X.utils.sheet_to_json(w,{header:1,raw:true,defval:''}):null};
-    const k=tab('Khung');const mm=String(((k||[])[2]||[])[1]||'').match(/(\d{1,2})\/(\d{4})/);const ym=mm?`${mm[2]}-${pad(+mm[1])}`:ymOf(TODAY);
+    const k=tab('Khung');const mm=String(((k||[])[2]||[])[1]||'').match(/(\d{1,2})\/(\d{4})/);/* 05/12/2026: tháng lấy theo link/tháng đang đồng bộ, không theo ô Khung!B3 (dễ quên đổi → lẫn tháng) */const ym=ymF||(mm?`${mm[2]}-${pad(+mm[1])}`:ymOf(TODAY));
     const byCode={};S.staff.forEach(s=>{if(s.code)byCode[String(s.code).trim().toUpperCase()]=s});let n=0,ppl=0;const miss=[];
     for(const tn of LOG_TABS){const all=tab(tn);if(!all){miss.push(tn);continue}const v=all.slice(1);
       const mc=String((v[0]||[])[0]||'').match(/UP\d{6}/i);const s=mc&&byCode[mc[0].toUpperCase()];if(!s){miss.push(tn);continue}
       const es=[];let last='';
       v.slice(4).forEach((r,i)=>{const g=j=>j===1?lgXDate(r[j]).trim():String(r[j]??'').trim();const code=g(2);if(!code&&!g(4)&&!g(6))return;
-        const d0=lgDate(g(1),ym);const nod=!d0||ymOf(d0)!==ym;const d=nod?(last||ym+'-01'):d0;last=d;
+        const d0=lgDate(g(1),ym);/* 05/12/2026: dòng ghi ngày của tháng khác (copy từ tháng trước) thì bỏ, không dồn vào tháng này */if(d0&&ymOf(d0)!==ym)return;const nod=!d0;const d=nod?(last||ym+'-01'):d0;last=d;
         const c=catBy(code);let base=lgNum(g(11));if(base==null&&c)base=+c.base||0;const q=lgNum(g(5));
         const pts=lgNum(g(12));es.push({id:'s'+(i+6),d,nod,code,area:g(3)||(c?c.area:''),content:g(4)||(c?c.content:''),qty:q,base,pts,result:g(6),status:g(7)||'Hoàn thành',ontime:g(10),note:g(13)})});
       const old=logDoc(ym,s.id);/* bỏ qua nếu không đổi – tránh ghi & vẽ lại trang thừa (02/12/2026) */if(!(old&&JSON.stringify(old.entries||[])===JSON.stringify(es)))await write('logs/'+ym+'_'+s.id,{month:ym,staffId:s.id,penalty:old?.penalty||0,penaltyNote:old?.penaltyNote||'',entries:es,source:'xlsx',updatedAt:new Date().toISOString()});n+=es.length;ppl++}
@@ -3928,7 +3928,7 @@ async function lgMirror(ym,silent){if(!S.mcp)return null;const X=await lgLoadXls
   const k=await get('Khung');if(!k||!k.length)return null;
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(k),'Khung');let any=0;
   for(const t of LOG_TABS){const v=await get(t);if(v&&v.length){X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(v),t);any++}}
-  if(!any)return null;const buf=X.write(wb,{type:'array',bookType:'xlsx'});return await lgFromBuf(buf)}
+  if(!any)return null;const buf=X.write(wb,{type:'array',bookType:'xlsx'});return await lgFromBuf(buf,ym)}
 
 /* ===== OKR: 2 mục cố định hằng tháng cho mọi cá nhân (Linh chốt 30/11/2026): Đào tạo 50đ + Báo cáo 50đ.
    Tự thêm vào OKR từng người mỗi tháng, nhân viên không sửa/xóa; điểm đạt mặc định đủ, Quản lý chấm lại được. Cộng vào KPI tháng (vẫn ≤ trần). ===== */
