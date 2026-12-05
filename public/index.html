@@ -4125,6 +4125,9 @@ function okr27Seed(){if(_okr27Busy||!S.loaded||!S.loaded.has('okrs')||S.role!=='
   _okr27Busy=true;Promise.all(OKR27.map(o=>write('okrs/'+o.id,{objective:o.objective,quarter:'2027-Y',owner:'',order:o.order,krs:o.krs.map(k=>({...k,current:0,src:'manual'}))})))
    .then(()=>{try{localStorage.setItem('okr2027Seeded','1')}catch(_){}toast('Đã gán dự kiến OKR năm 2027')}).catch(()=>{}).finally(()=>{_okr27Busy=false})}
 setInterval(okr27Seed,3000);
+/* ===================== Linh 05/12/2026: điểm đạt từng mục OKR tối đa bằng điểm kế hoạch đã duyệt của mục đó (vd HCNS khu vực đếm 205đ, KH 200đ → tính 200đ) ===================== */
+const _opGotCap=opGot;opGot=function(o,E,rk){const v=_opGotCap(o,E,rk);if(v==null||!o||!(+o.w>0))return v;return Math.min(+v,+o.w)};
+opGotSum=function(d){return Math.min(kpCapV(),((d&&d.objectives)||[]).reduce((t,o)=>t+Math.min(+o.got||0,+o.w>0?+o.w:Infinity),0))};
 </script>
 </body>
 </html>
