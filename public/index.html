@@ -3044,7 +3044,7 @@ async function mtImport(j){const byCode={};S.staff.forEach(s=>{if(s.code)byCode[
 
 /* ---------- KPI: cộng/trừ theo biên bản họp vào KPI tháng ---------- */
 const _kpiMt=kpiOf;
-kpiOf=function(m,sid){const k=_kpiMt(m,sid);const a=kadjSum(m,sid);if(!a.minus&&!a.plus)return k;const val=Math.max(0,Math.min(kpCapV(),r1(k.val-a.minus+a.plus)));
+kpiOf=function(m,sid){const k=_kpiMt(m,sid);const a=kadjSum(m,sid);if(!a.minus&&!a.plus)return k;const val=r1(Math.max(0,Math.min(kpCapV(),k.val)-a.minus)+a.plus);/* 08/12/2026: điểm thưởng cộng sau trần, không chặn 1.050 */
   return {...k,has:true,val,pen:r1((+k.pen||0)+a.minus),mtMinus:a.minus,mtPlus:a.plus,mtWhy:a.why,pct:r1(val/k.max*100),grade:gradeOf(val/k.max*100)}};
 /* Bảng xét thưởng: điểm trừ/cộng mặc định gồm cả biên bản họp */
 const _kbRowsMt=kbRows;
@@ -3891,12 +3891,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="opq-a
 .apv-ck{background:var(--sunken,#f5f7f5);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}.apv-ck .ok,.apv-q .ok{color:#17703c}.apv-ck .bad,.apv-q .bad{color:#a52a21}
 .apv-q{margin:14px 0}.apv-list{display:grid;gap:6px}.apv-it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line,#e3e8e4);border-radius:8px}`;document.head.appendChild(st)})();
 
-/* ===== Điểm thưởng tiến bộ đột biến (30/11/2026): Quản lý gieo điểm thưởng → kadj/bn_* {src:'bonus'}, cộng vào KPI tháng (tổng vẫn chặn ≤ trần 1.050đ) ===== */
+/* ===== Điểm thưởng tiến bộ đột biến (30/11/2026): Quản lý gieo điểm thưởng → kadj/bn_* {src:'bonus'}, cộng vào KPI tháng sau trần (08/12/2026: không chặn 1.050đ) ===== */
 function bnList(m){return S.kadj.filter(a=>a.month===m&&(a.src==='bonus'||(+a.pts>0&&!a.meetingId&&a.src!=='cvlate'))).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))}
 function bnPanel(m){if(S.role==='staff')return '';const L=bnList(m);const nm=id=>(allStaff().find(s=>s.id===id)||{}).name||id;const tot=L.reduce((t,a)=>t+(+a.pts||0),0);
   return `<div class="panel bn-p mt"><div class="bn-h"><h2>Điểm thưởng tiến bộ đột biến <small>${fmtM(m)} · ${L.length} lần · tổng +${nf(tot)}đ</small></h2>${S.canWrite?`<button class="btn pri" data-act="bn-add">+ Gieo điểm thưởng</button>`:''}</div>
-  <p class="note" style="margin:2px 0 10px">Dành cho công việc có tiến bộ vượt bậc so với bình thường. Điểm thưởng cộng thẳng vào KPI tháng của người được thưởng; tổng KPI sau thưởng vẫn không vượt trần ${nf(kpCapV())}đ. Nhân viên thấy điểm thưởng và lý do trong mục KPI của mình.</p>
-  ${L.length?`<div class="tbl-wrap"><table><thead><tr><th>Nhân viên</th><th class="r">Điểm</th><th>Lý do / tiến bộ ghi nhận</th><th>Ngày gieo</th><th class="r">KPI sau thưởng</th><th></th></tr></thead><tbody>${L.map(a=>{const k=kpiOf(m,a.staffId);return `<tr><td><b>${esc(nm(a.staffId))}</b></td><td class="r num"><span class="bn-plus">+${nf(+a.pts)}</span></td><td>${esc(a.reason||'')}</td><td class="num">${a.date?esc(String(a.date).split('-').reverse().join('/')):''}</td><td class="r num">${k.has?nf(k.val)+(k.val>=kpCapV()?' <span class="pill warn">chạm trần</span>':''):'—'}</td><td class="r">${S.canWrite?`<button class="btn sm" data-act="bn-edit" data-id="${esc(a.id)}">Sửa</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Chưa gieo điểm thưởng nào trong tháng.</div>'}</div>`}
+  <p class="note" style="margin:2px 0 10px">Dành cho công việc có tiến bộ vượt bậc so với bình thường. Điểm thưởng cộng thẳng vào KPI tháng của người được thưởng; điểm thưởng cộng sau trần nên KPI có thể vượt ${nf(kpCapV())}đ. Nhân viên thấy điểm thưởng và lý do trong mục KPI của mình.</p>
+  ${L.length?`<div class="tbl-wrap"><table><thead><tr><th>Nhân viên</th><th class="r">Điểm</th><th>Lý do / tiến bộ ghi nhận</th><th>Ngày gieo</th><th class="r">KPI sau thưởng</th><th></th></tr></thead><tbody>${L.map(a=>{const k=kpiOf(m,a.staffId);return `<tr><td><b>${esc(nm(a.staffId))}</b></td><td class="r num"><span class="bn-plus">+${nf(+a.pts)}</span></td><td>${esc(a.reason||'')}</td><td class="num">${a.date?esc(String(a.date).split('-').reverse().join('/')):''}</td><td class="r num">${k.has?nf(k.val)+(k.val>kpCapV()?' <span class="pill ok">vượt '+nf(kpCapV())+'</span>':''):'—'}</td><td class="r">${S.canWrite?`<button class="btn sm" data-act="bn-edit" data-id="${esc(a.id)}">Sửa</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Chưa gieo điểm thưởng nào trong tháng.</div>'}</div>`}
 function bnDlg(a){const isNew=!a;a=a||{staffId:'',pts:'',reason:'',month:S.month};
   openDlg(isNew?'Gieo điểm thưởng – tiến bộ đột biến':'Sửa điểm thưởng',`<div class="form">
     <label>Nhân viên<select name="sid" required><option value="">— Chọn —</option>${activeStaff().map(s=>`<option value="${esc(s.id)}" ${a.staffId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
