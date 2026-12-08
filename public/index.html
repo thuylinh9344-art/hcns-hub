@@ -3918,6 +3918,37 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act^="bn-
 const _vKpiBn=vKpi;
 vKpi=function(){const h=_vKpiBn();const p=bnPanel(S.month);if(!p)return h;const i=h.indexOf('</table></div>');return i<0?h+p:h.slice(0,i+14)+p+h.slice(i+14)};
 document.head.insertAdjacentHTML('beforeend','<style>.bn-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.bn-h h2{margin:0}.bn-plus{color:var(--ok,#15803d);font-weight:700}.bn-chips{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap}</style>');
+/* ===== Điểm phạt (08/12/2026): Quản lý gieo điểm phạt → kadj/pn_* {src:'penalty', pts<0}, trừ thẳng vào KPI tháng (không thấp hơn 0) ===== */
+function pnList(m){return S.kadj.filter(a=>a.month===m&&(a.src==='penalty'||(+a.pts<0&&!a.meetingId&&!a.src))).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))}
+function pnPanel(m){if(S.role==='staff')return '';const L=pnList(m);const nm=id=>(allStaff().find(s=>s.id===id)||{}).name||id;const tot=L.reduce((t,a)=>t+(+a.pts||0),0);
+  return `<div class="panel pn-p mt"><div class="bn-h"><h2>Điểm phạt <small>${fmtM(m)} · ${L.length} lần · tổng ${nf(tot)}đ</small></h2>${S.canWrite?`<button class="btn pn-btn" data-act="pn-add">− Gieo điểm phạt</button>`:''}</div>
+  <p class="note" style="margin:2px 0 10px">Dành cho lỗi vi phạm quy trình, chậm hạn, sai sót gây ảnh hưởng. Điểm phạt trừ thẳng vào KPI tháng của người bị phạt (KPI không xuống dưới 0) và hiện ở cột Trừ lỗi. Nhân viên thấy điểm phạt và lý do trong mục KPI của mình.</p>
+  ${L.length?`<div class="tbl-wrap"><table><thead><tr><th>Nhân viên</th><th class="r">Điểm</th><th>Lỗi / lý do</th><th>Ngày gieo</th><th class="r">KPI sau phạt</th><th></th></tr></thead><tbody>${L.map(a=>{const k=kpiOf(m,a.staffId);return `<tr><td><b>${esc(nm(a.staffId))}</b></td><td class="r num"><span class="pn-minus">${nf(+a.pts)}</span></td><td>${esc(a.reason||'')}</td><td class="num">${a.date?esc(String(a.date).split('-').reverse().join('/')):''}</td><td class="r num">${k.has?nf(k.val):'—'}</td><td class="r">${S.canWrite?`<button class="btn sm" data-act="pn-edit" data-id="${esc(a.id)}">Sửa</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Chưa gieo điểm phạt nào trong tháng.</div>'}</div>`}
+function pnDlg(a){const isNew=!a;a=a||{staffId:'',pts:'',reason:'',month:S.month};const pv=a.pts?Math.abs(+a.pts):'';
+  openDlg(isNew?'Gieo điểm phạt':'Sửa điểm phạt',`<div class="form">
+    <label>Nhân viên<select name="sid" required><option value="">— Chọn —</option>${activeStaff().map(s=>`<option value="${esc(s.id)}" ${a.staffId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <label>Tháng KPI<input type="month" name="month" required value="${esc(a.month)}"></label>
+    <label>Điểm phạt (số điểm trừ)<input type="number" name="pts" min="1" step="1" required value="${esc(pv)}" id="pnPts"></label>
+    <div class="bn-chips">${[5,10,20,50].map(v=>`<button type="button" class="btn sm" data-act="pn-chip" data-id="${v}">−${v}</button>`).join('')}</div>
+    <label class="full">Lỗi / lý do phạt<textarea name="reason" rows="3" required placeholder="VD: chậm cập nhật dữ liệu nhân sự 3 ngày, ảnh hưởng báo cáo tuần">${esc(a.reason||'')}</textarea></label></div>`,
+  `<div>${!isNew?`<button type="button" class="btn danger" data-act="pn-del" data-id="${esc(a.id)}">Xóa</button>`:''}</div><div class="row"><button type="button" class="btn" data-act="close">Hủy</button><button type="submit" class="btn pn-btn" data-act="pn-save" data-id="${esc(a.id||'')}">Lưu điểm phạt</button></div>`)}
+let pnArmed=null;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act^="pn-"]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(!S.canWrite||S.role==='staff')return;
+  if(a==='pn-add'){pnDlg(null);return}
+  if(a==='pn-edit'){const x=S.kadj.find(k=>k.id===id);if(x)pnDlg(x);return}
+  if(a==='pn-chip'){const i=$('#pnPts');if(i)i.value=id;return}
+  if(a==='pn-del'){e.preventDefault();if(pnArmed!==id){pnArmed=id;el.textContent='Bấm lần nữa để xóa';setTimeout(()=>{if(pnArmed===id)pnArmed=null},4000);return}del('kadj/'+id);toast('Đã xóa điểm phạt');closeDlg();return}
+  if(a==='pn-save'){e.preventDefault();const f=$('#dlgForm');if(!f.reportValidity())return;const fd=Object.fromEntries(new FormData(f));const p=Math.round(Math.abs(+fd.pts));if(!(p>0)){toast('Điểm phạt phải lớn hơn 0');return}
+    const old=id?S.kadj.find(x=>x.id===id):null;const kid=id||('pn_'+fd.month+'_'+fd.sid+'_'+Math.random().toString(36).slice(2,6));
+    write('kadj/'+kid,{staffId:fd.sid,pts:-p,reason:fd.reason.trim(),month:fd.month,meetingId:'',src:'penalty',by:S.me||'',date:old?old.date||TODAY:TODAY,updatedAt:new Date().toISOString()}).then(()=>toast('Đã gieo −'+p+'đ phạt'));closeDlg();return}
+},true);
+const _vKpiPn=vKpi;
+vKpi=function(){const h=_vKpiPn();const p=pnPanel(S.month);if(!p)return h;const i=h.indexOf('<div class="panel bn-p');if(i<0){const j=h.indexOf('</table></div>');return j<0?h+p:h.slice(0,j+14)+p+h.slice(j+14)}
+  /* chèn ngay sau panel điểm thưởng */const end=(()=>{let d=0,x=i;const re=/<div\b|<\/div>/g;re.lastIndex=i;let mm;while((mm=re.exec(h))){d+=mm[0]==='</div>'?-1:1;if(d===0)return re.lastIndex}return -1})();
+  return end<0?h+p:h.slice(0,end)+p+h.slice(end)};
+document.head.insertAdjacentHTML('beforeend','<style>.pn-p{border-left:4px solid var(--bad,#c0392b)}.pn-minus{color:var(--bad,#b42318);font-weight:700}.btn.pn-btn{background:#b42318;border-color:#b42318;color:#fff}.btn.pn-btn:hover{filter:brightness(1.08)}</style>');
+
 
 /* ===== Nhật ký: bản sao đồng bộ (30/11/2026) – tác vụ định kỳ chép file Excel nhật ký sang Google Sheet trong TRỢ LÝ (tab "YYYY-MM <tên>"),
    web đọc qua Google Sheets khi không tải trực tiếp được file Excel trên Drive. ===== */
