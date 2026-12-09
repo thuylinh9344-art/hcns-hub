@@ -327,9 +327,9 @@ const VIEWS=[['tong-quan','Tổng quan'],['bao-cao-tuan','Báo cáo tuần'],['k
 const STATUS=[['todo','Cần làm'],['doing','Đang làm'],['review','Chờ duyệt'],['done','Hoàn thành']];
 const PRIO={cao:'Cao',tb:'Trung bình',thap:'Thấp'};
 const LOG_ST=['Hoàn thành','Đang thực hiện','Chậm tiến độ','Tạm dừng / Hủy'];
-const EFF_KEYS=[['tdNT','Nhà tuyển'],['tdCHT','Tuyển CHT'],['tdQLKV','Tuyển QLKV'],['tdVP','VP tuyển'],['hs1','HS 1'],['hs2','HS 2'],['hs3','HS 3'],['hs4','HS 4'],['hs5','HS 5']];
+const EFF_KEYS=[['tdNT','Người cần tuyển'],['tdCHT','Tuyển CHT'],['tdQLKV','Tuyển QLKV'],['tdVP','VP tuyển'],['hs1','HS 1'],['hs2','HS 2'],['hs3','HS 3'],['hs4','HS 4'],['hs5','HS 5']];
 const STAFF_ST={active:'Đang làm',leave:'Nghỉ thai sản / tạm nghỉ',quit:'Đã nghỉ việc'};
-const DEFAULT_CFG={gradeA:95,gradeB:85,gradeC:70,kpiMax:1000,remindDays:3,eff:{nt:.005,vp:.01,tdNT:.02,tdCHT:.03,tdQLKV:.1,tdVP:.03,hs1:.1,hs2:.15,hs3:.2,hs4:.25,hs5:.4},dCut:[.65,.75,.85,.95,1.05]};
+const DEFAULT_CFG={gradeA:95,gradeB:85,gradeC:70,kpiMax:1000,remindDays:3,eff:{nt:.005,vp:.01,tdNT:.005,tdCHT:.03,tdQLKV:.1,tdVP:.03,hs1:.1,hs2:.15,hs3:.2,hs4:.25,hs5:.4},dCut:[.65,.75,.85,.95,1.05]};
 const S={staff:[],tasks:[],logs:[],effort:[],okrs:[],shops:[],catalog:[],hsRef:{},config:JSON.parse(JSON.stringify(DEFAULT_CFG)),loaded:new Set(),db:null,dl:null,dbState:'wait',canWrite:true,
   view:'tong-quan',taskMode:'board',f:{owner:'',module:'',status:'',q:''},me:'',month:'',kpiOpen:'',okrQ:'',rep:{type:'tuan',date:''},sf:{area:'',who:'',only:''},draft:null,sys:{},mcp:null,sysBusy:false,sysTab:'hd',sysF:{who:'',short:false},sysAssign:'',hrYear:'',rec:{},recBusy:false,recF:{grp:'',mon:''},recTried:0,chtPlan:{},chtF:{mgr:'',area:'',plan:'',st:'',only:true},chtSeeding:false,who:'',chtMeta:{},nvF:{per:'q'+(Math.floor((+new Date().getMonth())/3)+1),open:''}};
 
@@ -434,7 +434,7 @@ async function init(){
   const _role=await opRole(db);if(_role){S.db=db;S.dbState='ok';return initStaff(db,_role.m,_role.email)}
   S.db=db;S.dbState='ok';
   COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{S[c]=snap.docs.map(d=>({id:d.id,...d.data()}));S.loaded.add(c);render()},()=>{S.dbState='err';render()}));
-  db.doc('config/main').onSnapshot(s=>{const d=s.exists?s.data():{};S.config={...DEFAULT_CFG,...d,eff:{...DEFAULT_CFG.eff,...(d.eff||{})},dCut:d.dCut||DEFAULT_CFG.dCut};S.cfgLoaded=true;render();if(!(d.effVer>=3))setTimeout(()=>rkMigrate(d),2500);else if(!(d.effVer>=4))setTimeout(()=>rkMig4(d),2500);else if(!(d.areasVer>=2))setTimeout(()=>rkAreaMig(d),3500)},()=>{});
+  db.doc('config/main').onSnapshot(s=>{const d=s.exists?s.data():{};S.config={...DEFAULT_CFG,...d,eff:{...DEFAULT_CFG.eff,...(d.eff||{})},dCut:d.dCut||DEFAULT_CFG.dCut};S.cfgLoaded=true;render();if(!(d.effVer>=3))setTimeout(()=>rkMigrate(d),2500);else if(!(d.effVer>=4))setTimeout(()=>rkMig4(d),2500);else if(!(d.effVer>=5))setTimeout(()=>rkMig5(d),2500);else if(!(d.areasVer>=2))setTimeout(()=>rkAreaMig(d),3500)},()=>{});
   db.doc('catalog/kpi').onSnapshot(s=>{S.catalog=s.exists?(s.data().items||[]):[];render()},()=>{});
   db.doc('catalog/hs').onSnapshot(s=>{S.hsRef=s.exists?(s.data().tiers||{}):{};render()},()=>{});
   db.doc('assign/shops').onSnapshot(s=>{S.shops=s.exists?(s.data().list||[]):[];render()},()=>{});db.doc('assign/openShops').onSnapshot(s=>{S.openShops=s.exists?(s.data().list||[]):null;if(S.view==='dieu-chuyen')render()},()=>{});db.doc('assign/closedShops').onSnapshot(s=>{S.closedShops=s.exists?(s.data().list||[]):[];if(S.view==='dieu-chuyen')render()},()=>{});
@@ -1597,7 +1597,7 @@ const RK_BASE={NVBH:'tdNT',CHT:'tdCHT',QLKV:'tdQLKV',VP:'tdVP'};
 /* Vùng phụ trách theo file bàn giao 28/10/2026 */
 const RK_AREAS={UP000279:'Hà Nội, Hưng Yên, Thái Bình, Hải Phòng, Ninh Bình, Nam Định, Quảng Ninh',UP001200:'Thanh Hóa, Nghệ An, Hà Tĩnh',UP001340:'Huế, Quảng Trị, Đà Nẵng',
   UP001336:'Quảng Nam, Quảng Ngãi · tuyển vị trí Quản lý toàn hệ thống',UP001181:'Thái Nguyên, Phú Thọ, Bắc Ninh',UP001466:'Khánh Hòa, Bình Định, Gia Lai, Đắk Lắk, Lâm Đồng, An Giang, Cần Thơ, Bình Dương, Hồ Chí Minh',UP001619:'Khối văn phòng (ngoài kênh bán lẻ)'};
-const RK_EFF={nt:.005,vp:.01,tdNT:.02,tdCHT:.04,tdQLKV:.04,tdVP:.03,hs1:.1,hs2:.15,hs3:.2,hs4:.25,hs5:.4},RK_DCUT=[.65,.75,.85,.95,1.05];
+const RK_EFF={nt:.005,vp:.01,tdNT:.005,tdCHT:.04,tdQLKV:.04,tdVP:.03,hs1:.1,hs2:.15,hs3:.2,hs4:.25,hs5:.4},RK_DCUT=[.65,.75,.85,.95,1.05];
 let _rkMig=false,_rkArea=false;
 function rkAreaMig(d){if(_rkArea||!S.canWrite||!S.db||(d&&d.areasVer>=2)||!S.staff.length)return;_rkArea=true;
   S.staff.forEach(s=>{const a=RK_AREAS[String(s.code||'').toUpperCase()];if(a&&s.areas!==a)write('staff/'+s.id,{...clean(s),areas:a}).catch(()=>{})});write('config/main',{...S.config,areasVer:2}).catch(()=>{})}
@@ -1605,6 +1605,9 @@ function rkAreaMig(d){if(_rkArea||!S.canWrite||!S.db||(d&&d.areasVer>=2)||!S.sta
 let _rkMig4=false;function rkMig4(d){if(_rkMig4||!S.canWrite||!S.db||S.role==='staff'||!d||(d.effVer||0)<3||d.effVer>=4)return;_rkMig4=true;const nt=+((d.eff||{}).tdNT)||RK_EFF.tdNT;
   write('config/main',{...d,eff:{...(d.eff||{}),tdCHT:nt*2,tdQLKV:nt*2},effVer:4}).catch(()=>{})}
 const RK_W={CHT:2,QLKV:2};
+/* Linh 09/12/2026: hiệu suất tuyển dụng tính theo số NGƯỜI cần tuyển trong kế hoạch tháng được giao, hệ số 0,005/người (thay số nhà thiếu × 0,02) */
+let _rkMig5=false;function rkMig5(d){if(_rkMig5||!S.canWrite||!S.db||S.role==='staff'||!d||(d.effVer||0)<4||d.effVer>=5)return;_rkMig5=true;
+  write('config/main',{...d,eff:{...(d.eff||{}),tdNT:.005},effVer:5}).catch(()=>{})}
 function rkMigrate(d){if(_rkMig||!S.canWrite||!S.db||(d&&d.effVer>=3))return;_rkMig=true;
   const up=(d&&d.effVer>=2)?{}:{eff:{...((d&&d.eff)||{}),...RK_EFF},dCut:RK_DCUT};write('config/main',{...(d||{}),...up,gradeA:95,gradeB:85,gradeC:70,effVer:3}).catch(()=>{});
   S.staff.forEach(s=>{const a=RK_AREAS[String(s.code||'').toUpperCase()];if(a&&s.areas!==a)write('staff/'+s.id,{...clean(s),areas:a}).catch(()=>{})});}
@@ -3227,7 +3230,8 @@ function tdAuto(m,sid){const r=monthRange(m);const o={tdNT:0,tdCHT:0,tdQLKV:0,td
 /* Hiệu suất theo KHỐI LƯỢNG được giao (Linh chốt 24/11/2026): số nhà HR × hệ số + số nhà tuyển (nhà thiếu đầu tháng) × hệ số + thường quy × hệ số */
 function chtLack(m){const d=m+'-01';return pvUniverse().filter(x=>x.st!=='soon').filter(x=>!sysRows().some(r=>r.shop===x.code&&isCHT(r.pos)&&r.start&&r.start<=d&&(r.status!=='Nghỉ việc'||(r.quit&&r.quit>=d))))}
 function tdWork(m,sid){const tn=tdnList(m).filter(r=>r.own===sid);const vps=(S.shops||[]).filter(x=>x.type==='vp'&&(vpTD(x,m)||{}).v===sid);const ch=[];/* Linh 24/11: nhà thiếu CHT không tính hiệu suất D; tuyển CHT chỉ ×2 trong KPI tuyển dụng */const t=tdAuto(m,sid);
-  return {tdNT:tn.length,tdCHT:t.tdCHT,tdQLKV:t.tdQLKV,tdVP:vps.length,list:{tdNT:tn.map(r=>dcNT(r.x.code)+' (thiếu '+r.need+')'),tdCHT:t.list.tdCHT,tdQLKV:t.list.tdQLKV,tdVP:vps.map(x=>x.code)},tn,vps,ch}}
+  const pl=rkPlan(m)[kpCode(sid)];const need=pl?(+pl[0]||0):0;
+  return {tdNT:need,tdCHT:t.tdCHT,tdQLKV:t.tdQLKV,tdVP:vps.length,list:{tdNT:['Kế hoạch tuyển dụng '+fmtM(m)+': '+need+' người'],tdCHT:t.list.tdCHT,tdQLKV:t.list.tdQLKV,tdVP:vps.map(x=>x.code)},tn,vps,ch}}
 function effAuto(m,sid,e){if(m<PV_FROM)return e;const o={...e};const t=tdWork(m,sid);['tdNT','tdCHT','tdQLKV','tdVP'].forEach(k=>o[k]=t[k]);const rc=rtCount(m,sid);if(rc)Object.assign(o,rc);o._td=t;o._rt=!!rc;return o}
 /* Khởi tạo một lần từ file Excel "Phân công xếp hạng D HCNS 2026" (T8–T12) */
 function pvSeed(){if(!S.canWrite||S.role==='staff')return;const st=allStaff();const byLast={};st.forEach(s=>{const w=String(s.name||'').trim().split(/\s+/).pop();if(w)byLast[normName(w)]=s.id});
@@ -3257,7 +3261,7 @@ function pvWorkspace(m,st,b){if(!st.length)return '<div class="empty">Chưa có 
     <div class="ws-big"><b class="num">${String(E.score).replace('.',',')}</b><span>điểm hiệu suất</span></div>
     <div class="tbl-wrap"><table><thead><tr><th>Khối lượng</th><th class="r">Số lượng</th><th class="r">Hệ số</th><th class="r">Điểm</th></tr></thead><tbody>
     ${line('Nhà thuốc HR khu vực',E.nt,'nt','nhà đã mở bán thuộc tỉnh phụ trách + ngoại lệ')}${line('Văn phòng HR',E.vp,'vp')}
-    ${line('Nhà tuyển dụng',W.tdNT,'tdNT','nhà thiếu đầu tháng được giao')}${line('Tuyển CHT',W.tdCHT,'tdCHT','số CHT tuyển được · hệ số ×2 nhà thuốc')}${line('Tuyển QLKV',W.tdQLKV,'tdQLKV','số QLKV tuyển được · hệ số ×2 nhà thuốc')}${line('Văn phòng tuyển dụng',W.tdVP,'tdVP')}
+    ${line('Người cần tuyển',W.tdNT,'tdNT','theo kế hoạch tuyển dụng được giao trong tháng')}${line('Tuyển CHT',W.tdCHT,'tdCHT','số CHT tuyển được · hệ số ×2 nhà thuốc')}${line('Tuyển QLKV',W.tdQLKV,'tdQLKV','số QLKV tuyển được · hệ số ×2 nhà thuốc')}${line('Văn phòng tuyển dụng',W.tdVP,'tdVP')}
     ${hs.map(k=>+e[k]?line('Thường quy hệ số '+k.slice(2),+e[k],k):'').join('')}
     <tr><td><b>Tổng</b></td><td></td><td></td><td class="r num"><b>${String(E.score).replace('.',',')}</b></td></tr></tbody></table></div></div>
   <div class="stack"><div class="panel"><h2>HR khu vực <small>${shops.length} nhà mở bán${soon.length?` · ${soon.length} nhà chưa mở (chưa tính)`:''}</small></h2>${Object.keys(byP).length?Object.entries(byP).sort((a,c)=>a[0].localeCompare(c[0],'vi')).map(([p,xs])=>`<div class="ws-row"><b>${esc(p)}</b> <span class="mini">${xs.length} nhà</span><div class="ws-chips">${xs.map(x=>`<span class="chip sm ${pvOwner(m,x).ex?'ex':''}" title="${pvOwner(m,x).ex?'Ngoại lệ':''}">${esc(dcNT(x.code))}</span>`).join('')}</div></div>`).join(''):'<p class="note">Chưa phụ trách nhà nào.</p>'}${vpH.length?`<div class="ws-row"><b>Văn phòng</b><div class="ws-chips">${vpH.map(x=>`<span class="chip sm">${esc(x.code)}</span>`).join('')}</div></div>`:''}</div>
@@ -3280,7 +3284,7 @@ function vAssign(){
       <td class="grp"><div class="pv-sc"><span class="pv-bar"><i class="${e.rank}" style="width:${Math.min(100,e.score/mx*100).toFixed(1)}%"></i>${cuts.map(t=>`<b style="left:${(t/mx*100).toFixed(1)}%"></b>`).join('')}</span><b class="num">${nf(e.score)}</b></div></td>
       <td>${e.has?rankPill(e.rank):'—'} ${dCompare(s.dCurrent,e.rank)}</td><td>${s.dCurrent?rankPill(s.dCurrent):'—'}</td></tr>`).join('')}
   </tbody></table></div>
-  ${auto?`<p class="note">Ô nền xám là số tự tính: <b>NT</b> theo phân công tỉnh và ngoại lệ bên dưới · <b>Nhà tuyển</b> = số nhà thiếu đầu tháng được giao tuyển · <b>Tuyển CHT / QLKV</b> = số CHT, QLKV tuyển được (người được giao tuyển toàn quốc), hệ số 0,04 = ×2 nhà thuốc · <b>VP tuyển</b> = số bộ phận văn phòng được giao tuyển (rê chuột để xem danh sách) · Điểm = số lượng × hệ số · <b>HS</b> = số việc được đánh dấu ở bảng Thường quy${rtMap(m)?'':' (tháng này chưa đánh dấu nên vẫn nhập tay)'}.</p>`:''}`;
+  ${auto?`<p class="note">Ô nền xám là số tự tính: <b>NT</b> theo phân công tỉnh và ngoại lệ bên dưới · <b>Người cần tuyển</b> = số người cần tuyển theo kế hoạch tuyển dụng được giao trong tháng (hệ số 0,005/người) · <b>Tuyển CHT / QLKV</b> = số CHT, QLKV tuyển được (người được giao tuyển toàn quốc), hệ số 0,04 = ×2 nhà thuốc · <b>VP tuyển</b> = số bộ phận văn phòng được giao tuyển (rê chuột để xem danh sách) · Điểm = số lượng × hệ số · <b>HS</b> = số việc được đánh dấu ở bảng Thường quy${rtMap(m)?'':' (tháng này chưa đánh dấu nên vẫn nhập tay)'}.</p>`:''}`;
   /* Tabs */
   const U=pvUniverse(),tabs=[['ws','Không gian cá nhân'],['prov','Theo tỉnh · HR khu vực & Tuyển dụng'],['tdn','Tuyển dụng · nhà thiếu đầu tháng'],['ex','Ngoại lệ HR theo nhà thuốc'],['rt','Thường quy'],['vp','Văn phòng · HR & Tuyển dụng']];
   h+=`<div class="pv-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" data-act="pv-tab" data-id="${k}" aria-selected="${S.pvTab===k}">${l}</button>`).join('')}<span class="pv-cnt">${st.map(s=>`<span class="pill" title="HR khu vực: số nhà mở bán phụ trách · Tuyển dụng: số nhà thiếu (dưới 3 người) và số người cần tuyển">${esc(shortName(s.id))}: ${pvActive(m)?pvShopsOf(m,s.id).length:shopsOf(m,s.id,'nt').length} nhà · TD ${(()=>{const L=tdnList(m).filter(r=>r.own===s.id);return L.length+' nhà thiếu/'+L.reduce((t,r)=>t+r.need,0)+' người'})()}</span>`).join('')}</span></div>`;
