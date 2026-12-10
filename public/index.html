@@ -2887,7 +2887,7 @@ const kbMoney=n=>Number(n||0).toLocaleString('en-US');
 function kbPanel(m){if(S.role==='staff')return '';const c=kbCfg(),rows=kbRows(m),dis=S.canWrite?'':'disabled';const tot=rows.reduce((a,r)=>a+r.amt,0);
   const inp=(r,k,v,w,t='number')=>`<input ${t==='number'?'class="num" type="number" step="any"':''} id="kb-${k}-${esc(r.s.id)}" data-kb="${k}" data-id="${esc(r.s.id)}" value="${esc(v??'')}" style="width:${w}px${t==='number'?';text-align:right':''}" ${dis}>`;
   return `<div class="panel mt" id="kbPanel"><h2>Danh sách xét thưởng KPIs ${fmtM(m)} <small>tổng chỉ tiêu lấy từ KPI tháng (tối đa 1050, gồm 50đ Đào tạo + 50đ Báo cáo) · ô trống là để web tự tính</small></h2>
-  <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn pri" data-act="kb-print">In / Lưu PDF</button>${S.dl?`<button class="btn" data-act="kb-html">Tải bảng in (.html)</button>`:''}${S.canWrite?`<label class="btn">Nhập bảng KPI cá nhân (.json)<input type="file" id="kbImport" accept=".json" hidden></label>`:''}<span class="note">Xếp loại A ≥ ${c.tA} · B ≥ ${c.tB} · C ≥ ${c.tC} · thưởng ${kbMoney(c.A)} / ${kbMoney(c.B)} / ${kbMoney(c.C)} đ · TV, TS không xét</span></div>
+  <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn pri" data-act="kb-print">In / Lưu PDF</button>${S.dl?`<button class="btn" data-act="kb-xlsx">Tải Excel (.xlsx)</button><button class="btn" data-act="kb-html">Tải bảng in (.html)</button>`:''}${S.canWrite?`<label class="btn">Nhập Excel đã sửa (.xlsx)<input type="file" id="kbXlsxIn" accept=".xlsx,.xls" hidden></label>`:''}${S.canWrite?`<label class="btn">Nhập bảng KPI cá nhân (.json)<input type="file" id="kbImport" accept=".json" hidden></label>`:''}<span class="note">Xếp loại A ≥ ${c.tA} · B ≥ ${c.tB} · C ≥ ${c.tC} · thưởng ${kbMoney(c.A)} / ${kbMoney(c.B)} / ${kbMoney(c.C)} đ · TV, TS không xét</span></div>
   <div class="tbl-wrap"><table><thead><tr><th>Mã NV</th><th>Họ và tên</th><th>Tình trạng</th><th class="r">Tổng chỉ tiêu</th><th class="r">Điểm trừ</th><th class="r">Điểm cộng</th><th class="r">Đánh giá lại</th><th>Xếp loại</th><th class="r">Mức thưởng</th><th>Ghi chú</th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td class="num">${esc(r.s.code||'')}</td><td><b>${esc(r.s.name)}</b></td>
     <td><select data-kb="st" data-id="${esc(r.s.id)}" ${dis}>${['CT','TV','TS'].map(x=>`<option ${r.st===x?'selected':''}>${x}</option>`).join('')}</select></td>
@@ -2928,11 +2928,49 @@ ${rows.map((r,i)=>{const xet=r.st==='CT'&&r.f!=null;return `<tr>${td(i+1,'c')}${
 <div class="words">Bằng chữ: ${esc(kbWords(tot))}</div>
 <div class="sign"><div class="d">Hà Nội, ngày &nbsp;&nbsp;&nbsp; tháng &nbsp;&nbsp;&nbsp; năm ${y}</div><div><b>Người lập biểu</b></div><div><b>Phòng TCHC</b>${esc(D.signer||c.signer)}</div><div><b>Phê duyệt</b>${esc(D.approver||c.approver)}</div></div>
 </body></html>`}
+/* Linh 10/12/2026: tải Danh sách xét thưởng KPIs ra Excel, cùng bố cục bản in */
+async function kbXlsx(m){const X=await lgLoadXlsx();const c=kbCfg(),D=kbDoc(m),rows=kbRows(m);const tot=rows.reduce((a,r)=>a+r.amt,0);const [y,mm]=m.split('-');
+  const A=[['CÔNG TY CỔ PHẦN UPHARMA'],['Bộ phận: TCHC - UPHARMA'],[],['DANH SÁCH XÉT THƯỞNG KPIs THÁNG '+mm+' NĂM '+y],[],
+    ['STT','Mã NV','Họ và tên','Tình trạng NV','Tổng chỉ tiêu đánh giá (%)','Điểm trừ','Điểm cộng','Đánh giá lại','Xếp loại','Mức thưởng','Ghi chú']];
+  rows.forEach((r,i)=>{const xet=r.st==='CT'&&r.f!=null;A.push([i+1,r.s.code||'',r.s.name,r.st,xet?r.f:'',xet&&r.minus?r.minus:'',xet&&r.plus?r.plus:'',xet?r.v:'',r.g||'',xet?r.amt:'',r.note||''])});
+  const tr=A.length;A.push(['','','TỔNG','','','','','','',{f:'SUM(J7:J'+tr+')'},'']);
+  A.push([],['Bằng chữ: '+kbWords(tot)],[],['','','','','','','','Hà Nội, ngày      tháng      năm '+y],['','Người lập biểu','','','Phòng TCHC','','','','Phê duyệt'],[],[],[],[],['','','','',D.signer||c.signer,'','','',D.approver||c.approver]);
+  const ws=X.utils.aoa_to_sheet(A);ws['!cols']=[5,11,24,10,12,9,9,11,8,13,40].map(w=>({wch:w}));
+  ws['!merges']=[{s:{r:3,c:0},e:{r:3,c:10}},{s:{r:tr+2,c:0},e:{r:tr+2,c:10}}];
+  for(let r=6;r<=tr;r++){const cl=ws[X.utils.encode_cell({r,c:9})];if(cl&&typeof cl.v==='number')cl.z='#,##0'}const tc=ws[X.utils.encode_cell({r:tr,c:9})];if(tc){tc.z='#,##0';tc.v=tot;tc.t='n'}
+  ws['!print']={orientation:'landscape'};
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Xét thưởng T'+mm+'-'+y);
+  const buf=X.write(wb,{bookType:'xlsx',type:'array'});const name=`Danh-sach-xet-thuong-KPIs_T${mm}-${y}.xlsx`;
+  try{await S.dl.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}
+  catch(err){if(err?.code==='declined')return;try{await S.dl.save({filename:name,data:new Uint8Array(buf)})}catch(e2){if(e2?.code!=='declined')toast('Không tải được file Excel lúc này')}}}
+/* Nhập lại file Excel xét thưởng đã sửa: khớp theo Mã NV; ghi đè Tình trạng, Tổng chỉ tiêu, Điểm trừ, Điểm cộng, Ghi chú (ô trống = để web tự tính) */
+document.addEventListener('change',e=>{const t=e.target;if(t.id!=='kbXlsxIn'||!t.files||!t.files[0])return;if(!needWrite())return;const file=t.files[0];t.value='';
+  (async()=>{const X=await lgLoadXlsx();const wb=X.read(await file.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];const A=X.utils.sheet_to_json(ws,{header:1,defval:''});
+    let m=S.month;const tt=A.map(r=>r.join(' ')).find(x=>/THÁNG\s*\d{1,2}\s*NĂM\s*\d{4}/i.test(x));if(tt){const mt=tt.match(/THÁNG\s*(\d{1,2})\s*NĂM\s*(\d{4})/i);m=mt[2]+'-'+String(mt[1]).padStart(2,'0')}
+    const hi=A.findIndex(r=>String(r[1]).trim()==='Mã NV');if(hi<0)throw {code:'fmt'};
+    let D=S.kbDocs[m];if(!D){try{const g=await S.db.doc('bonus/'+m).get();D=g.exists?g.data():{}}catch(_){D={}}}S.kbDocs[m]=D;
+    const base={};kbRows(m).forEach(r=>base[String(r.s.code||'').toUpperCase()]=r);
+    const rows=JSON.parse(JSON.stringify(D.rows||{}));let n=0,miss=[];
+    const num=v=>v===''||v==null?null:+String(v).replace(/[^\d.\-]/g,'');
+    for(const r of A.slice(hi+1)){const code=String(r[1]||'').trim().toUpperCase();if(!code)continue;const b=base[code];if(!b){miss.push(code);continue}
+      const sid=b.s.id,o={...(rows[sid]||{})};const st=String(r[3]||'').trim().toUpperCase();
+      if(['CT','TV','TS'].includes(st)){if(st===kbSt(b.s))delete o.st;else o.st=st}
+      const f=num(r[4]),mi=num(r[5]),pl=num(r[6]);
+      if(f==null||f===b.auto)delete o.f;else o.f=f;
+      const autoMinus=(()=>{const k=kpiOf(m,sid);return (+k.pen||0)-(+k.mtMinus||0)})();
+      if(mi==null){if(st==='CT'&&f!=null&&autoMinus)o.minus=0;else delete o.minus}else if(mi===autoMinus)delete o.minus;else o.minus=mi;
+      if(pl==null||pl===0)delete o.plus;else o.plus=pl;
+      const note=String(r[10]||'').trim();const pn=(logDoc(m,sid)||{}).penaltyNote||'';const defN=(o.st||kbSt(b.s))==='TV'?'Thử việc chưa xét':(o.st||kbSt(b.s))==='TS'?'Nghỉ thai sản':pn;
+      if(!note||note===defN)delete o.note;else o.note=note;
+      rows[sid]=o;n++}
+    S.kbDocs[m]={...D,rows};await write('bonus/'+m,{...D,rows,month:m,updatedAt:new Date().toISOString()});
+    if(S.month!==m)S.month=m;render();toast(`Đã cập nhật xét thưởng ${fmtM(m)} cho ${n} người`+(miss.length?` · không khớp mã: ${miss.join(', ')}`:''))})()
+  .catch(err=>toast(err&&err.code==='fmt'?'File không đúng mẫu Danh sách xét thưởng (thiếu cột Mã NV)':'Không đọc được file Excel'))});
 function kbSave(m,sid,k,v){const D=kbDoc(m);const rows=JSON.parse(JSON.stringify(D.rows||{}));rows[sid]=rows[sid]||{};if(v===''||v==null)delete rows[sid][k];else rows[sid][k]=k==='note'||k==='st'?v:+v;
   if(k==='st'&&v===kbSt(S.staff.find(x=>x.id===sid)||{}))delete rows[sid].st;
   S.kbDocs[m]={...D,rows};return write('bonus/'+m,{...D,rows,month:m,updatedAt:new Date().toISOString()})}
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.kb||S.role==='staff')return;if(!needWrite())return;kbSave(S.month,t.dataset.id,t.dataset.kb,t.value).then(()=>render()).catch(()=>{})});
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act="kb-print"],[data-act="kb-html"]');if(!el)return;const m=S.month,html=kbHtml(m);
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act="kb-print"],[data-act="kb-html"],[data-act="kb-xlsx"]');if(!el)return;const m=S.month;if(el.dataset.act==='kb-xlsx'){kbXlsx(m).catch(()=>toast('Chưa tải được thư viện Excel, thử lại sau'));return}const html=kbHtml(m);
   if(el.dataset.act==='kb-html'){saveFile(`Danh-sach-xet-thuong-KPIs_T${m.slice(5,7)}-${m.slice(0,4)}.html`,html);return}
   let f=document.getElementById('kbFrame');if(f)f.remove();f=document.createElement('iframe');f.id='kbFrame';f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
   f.srcdoc=html;f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(_){toast('Trình duyệt chặn in, hãy dùng "Tải bảng in (.html)"')}}});
